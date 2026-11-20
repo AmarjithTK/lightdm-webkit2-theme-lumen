@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F6E9DA">
+  <meta name="description" content="Lumen — a centered, daylight LightDM greeter prototype with pinned favorite desktops.">
+  <title>Lumen — Sign in</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%2317251F'/%3E%3Cpath d='M7 21a9 9 0 0 1 18 0' fill='%23FFB17D'/%3E%3Crect x='6' y='21' width='20' height='2.6' rx='1.3' fill='%23FCF9F4'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Icon system: one stroke weight, drawn for this interface -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-battery" viewBox="0 0 24 24">
+        <rect x="2" y="7" width="16" height="10" rx="2.6"/>
+        <path d="M21.5 10.5v3"/>
+        <rect x="4.6" y="9.6" width="10.2" height="4.8" rx="1.1" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="i-power" viewBox="0 0 24 24">
+        <path d="M12 2v10"/>
+        <path d="M18.4 6.6a9 9 0 1 1-12.8.05"/>
+      </symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="20" height="14" rx="3"/>
+        <path d="M6 9.5h.01M10 9.5h.01M14 9.5h.01M18 9.5h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M7.5 16h9"/>
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6"/>
+      </symbol>
+      <symbol id="i-chevron-up" viewBox="0 0 24 24">
+        <path d="m18 15-6-6-6 6"/>
+      </symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M12 17v5"/>
+        <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1v3.76Z"/>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5"/>
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2.5"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24">
+        <path d="M2.1 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.8 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.8 0"/>
+        <circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="i-eye-off" viewBox="0 0 24 24">
+        <path d="M10.7 5.1A10.75 10.75 0 0 1 21.9 11.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-2.4 3.7"/>
+        <path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/>
+        <path d="M6.4 6.4a10.8 10.8 0 0 0-4.3 5.25 1 1 0 0 0 0 .7 10.75 10.75 0 0 0 14.2 4.4"/>
+        <path d="m3 3 18 18"/>
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24">
+        <path d="M5 12h14"/>
+        <path d="m12 5 7 7-7 7"/>
+      </symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24">
+        <path d="M19 12H5"/>
+        <path d="m12 19-7-7 7-7"/>
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+        <circle cx="12" cy="7" r="4"/>
+      </symbol>
+      <symbol id="i-user-plus" viewBox="0 0 24 24">
+        <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+        <circle cx="8.5" cy="7" r="4"/>
+        <path d="M19 8v6"/>
+        <path d="M22 11h-6"/>
+      </symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24">
+        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+        <path d="M21 3v5h-5"/>
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+      </symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24">
+        <path d="m4 17 6-6-6-6"/>
+        <path d="M12 19h8"/>
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 16v-4"/>
+        <path d="M12 8h.01"/>
+      </symbol>
+
+      <!-- Session glyphs -->
+      <symbol id="s-gnome" viewBox="0 0 24 24">
+        <path d="M7.3 2.7c1.2-.7 2.5.2 2.3 1.6l-.5 4.6c-.1 1-.9 1.7-1.9 1.7H6c-1.1 0-1.8-.9-1.6-1.9l.8-4.1c.2-.9.9-1.5 2.1-1.9Z" fill="currentColor" stroke="none"/>
+        <circle cx="12.5" cy="4.3" r="1.35" fill="currentColor" stroke="none"/>
+        <circle cx="16" cy="4.6" r="1.3" fill="currentColor" stroke="none"/>
+        <circle cx="19.2" cy="5.5" r="1.15" fill="currentColor" stroke="none"/>
+        <circle cx="21.5" cy="7.8" r=".95" fill="currentColor" stroke="none"/>
+        <path d="M8 12.5c2.2-1.1 5.3-1.1 7.5 0 1.9 1 2.8 2.8 2.2 4.7-.5 1.4-1.6 2.4-3 2.8l-1.9.6c-1.4.4-2.7.7-4.1.7-2 0-3.5-1-4.2-2.6-.8-2 .1-4.5 1.8-5.7.5-.3 1.1-.4 1.7-.5Z" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="s-plasma" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4.4"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/>
+        <path d="M12 2.6v3.1M12 18.3v3.1M2.6 12h3.1M18.3 12h3.1M5.4 5.4l2.2 2.2M16.4 16.4l2.2 2.2M18.6 5.4l-2.2 2.2M7.6 16.4l-2.2 2.2"/>
+      </symbol>
+      <symbol id="s-hyprland" viewBox="0 0 24 24">
+        <path d="M12 2.8 3.4 19.8h6.1l2.5-4.8 2.5 4.8h6.1L12 2.8Z"/>
+        <path d="M12 14.8 9.6 19.8h4.8L12 14.8Z" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="s-sway" viewBox="0 0 24 24">
+        <rect x="3" y="3.5" width="18" height="17" rx="2.6"/>
+        <path d="M3 10h18"/>
+        <path d="M10.5 10v10.5"/>
+      </symbol>
+      <symbol id="s-xfce" viewBox="0 0 24 24">
+        <path d="M12 3c-3.9 0-6.4 3.1-6.4 7.2V14c0 3.9 2.5 7 6.4 7s6.4-3.1 6.4-7v-3.8C18.4 6.1 15.9 3 12 3Z"/>
+        <path d="M12 3.2v7.1"/>
+        <path d="M5.7 10.3h12.6"/>
+      </symbol>
+      <symbol id="s-cosmic" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3.3"/>
+        <ellipse cx="12" cy="12" rx="9.2" ry="4.3" transform="rotate(-28 12 12)"/>
+        <circle cx="19.4" cy="6.6" r="1.3" fill="currentColor" stroke="none"/>
+      </symbol>
+      <symbol id="s-cinnamon" viewBox="0 0 24 24">
+        <path d="M12 3.4c4.8 0 8.6 3.8 8.6 8.6s-3.8 8.6-8.6 8.6-8.6-3.8-8.6-8.6c0-3.4 2.8-6.2 6.2-6.2 2.7 0 4.9 2.2 4.9 4.9 0 1.9-1.5 3.4-3.4 3.4-1.2 0-2.2-1-2.2-2.2"/>
+      </symbol>
+      <symbol id="s-budgie" viewBox="0 0 24 24">
+        <circle cx="15.3" cy="8.8" r="3.4"/>
+        <path d="M4 18.2c3.2-.3 5.6-1.5 7.3-3.5 1.7-2 3.5-3.2 6-3.7"/>
+        <path d="M11.4 14.5c1.2 2 3.1 3 5.6 3.2-2.4 1.3-5 1.6-7.8.8"/>
+        <path d="m18.7 9 3-.8-2.5 2"/>
+      </symbol>
+      <symbol id="s-mate" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="4.5"/>
+        <path d="M7.5 16.5v-8l4.5 4.2 4.5-4.2v8"/>
+      </symbol>
+      <symbol id="s-lxqt" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="4.5"/>
+        <circle cx="11.2" cy="11.2" r="3.5"/>
+        <path d="m13.8 13.8 3.2 3.2"/>
+      </symbol>
+      <symbol id="s-river" viewBox="0 0 24 24">
+        <path d="M3 7.2c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 3-2"/>
+        <path d="M3 12c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 3-2"/>
+        <path d="M3 16.8c2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2 2.5-2 3-2"/>
+      </symbol>
+      <symbol id="s-generic" viewBox="0 0 24 24">
+        <rect x="2.5" y="4" width="19" height="13" rx="2.5"/>
+        <path d="M8 20.5h8M12 17v3.5"/>
+        <path d="m9 9 2 2-2 2M13.5 13h2"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Luminous paper-cut backdrop, drawn in SVG so it ships with the greeter -->
+  <div class="backdrop" aria-hidden="true">
+    <div class="backdrop__sky"></div>
+    <div class="backdrop__sun"></div>
+    <svg class="backdrop__waves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <defs>
+        <linearGradient id="gPlum" x1="0" y1="0" x2="1" y2=".6">
+          <stop offset="0" stop-color="#8B4E70" stop-opacity=".42"/>
+          <stop offset=".55" stop-color="#B66985" stop-opacity=".5"/>
+          <stop offset="1" stop-color="#E39A9B" stop-opacity=".42"/>
+        </linearGradient>
+        <linearGradient id="gApricot" x1="0" y1="0" x2="1" y2=".2">
+          <stop offset="0" stop-color="#FFD493"/>
+          <stop offset=".48" stop-color="#FFAD78"/>
+          <stop offset="1" stop-color="#F28B65"/>
+        </linearGradient>
+        <linearGradient id="gCoral" x1="0" y1="0" x2="1" y2=".3">
+          <stop offset="0" stop-color="#F6835E"/>
+          <stop offset=".5" stop-color="#E75C3D"/>
+          <stop offset="1" stop-color="#C9472E"/>
+        </linearGradient>
+        <linearGradient id="gTeal" x1="0" y1="0" x2="1" y2=".4">
+          <stop offset="0" stop-color="#1E5045"/>
+          <stop offset=".5" stop-color="#143A33"/>
+          <stop offset="1" stop-color="#0C2722"/>
+        </linearGradient>
+      </defs>
+
+      <g class="wave wave--plum">
+        <path d="M-60 686 C 200 626 396 706 616 690 C 856 672 1014 574 1224 602 C 1362 620 1440 660 1500 640 L1500 960 L-60 960 Z" fill="url(#gPlum)"/>
+      </g>
+      <g class="wave wave--apricot">
+        <path d="M-60 720 C 170 654 392 752 642 716 C 884 680 1040 594 1236 636 C 1366 664 1440 702 1500 686 L1500 960 L-60 960 Z" fill="url(#gApricot)"/>
+        <path d="M-60 720 C 170 654 392 752 642 716 C 884 680 1040 594 1236 636 C 1366 664 1440 702 1500 686" fill="none" stroke="#FFF6E6" stroke-opacity=".42" stroke-width="1.6"/>
+      </g>
+      <g class="wave wave--coral">
+        <path d="M-60 772 C 190 704 424 792 664 754 C 904 716 1082 658 1282 694 C 1372 710 1432 740 1500 726 L1500 960 L-60 960 Z" fill="url(#gCoral)"/>
+        <path d="M-60 772 C 190 704 424 792 664 754 C 904 716 1082 658 1282 694 C 1372 710 1432 740 1500 726" fill="none" stroke="#FFE0C2" stroke-opacity=".38" stroke-width="1.6"/>
+      </g>
+      <g class="wave wave--teal">
+        <path d="M-60 808 C 190 762 430 828 694 796 C 934 766 1124 740 1304 768 C 1382 780 1440 796 1500 786 L1500 960 L-60 960 Z" fill="url(#gTeal)"/>
+        <path d="M-60 808 C 190 762 430 828 694 796 C 934 766 1124 740 1304 768 C 1382 780 1440 796 1500 786" fill="none" stroke="#FFE9CF" stroke-opacity=".26" stroke-width="1.5"/>
+      </g>
+    </svg>
+    <div class="backdrop__glow"></div>
+  </div>
+</body>
+</html>
