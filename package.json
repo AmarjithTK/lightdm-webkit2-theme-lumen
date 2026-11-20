@@ -1,0 +1,14 @@
+{
+  "name": "lumen-greeter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lumen — a light, modern LightDM WebKit2 greeter prototype with user cards, desktop environment picker, power controls and a TTY view.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4173",
+    "preview": "vite preview --host 127.0.0.1 --port 4174"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
