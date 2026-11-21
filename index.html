@@ -202,5 +202,102 @@
     </svg>
     <div class="backdrop__glow"></div>
   </div>
+
+  <div class="page">
+    <header class="topbar">
+      <div class="topbar__left">
+        <div class="brand">
+          <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="10" fill="#17251F"/>
+            <path d="M7 21a9 9 0 0 1 18 0" fill="#FFB17D"/>
+            <rect x="6" y="21" width="20" height="2.6" rx="1.3" fill="#FCF9F4"/>
+            <circle cx="23.6" cy="9.4" r="2.2" fill="#FFE4A3"/>
+          </svg>
+          <span class="brand__word">lumen<span class="brand__dot">.</span></span>
+        </div>
+        <p class="clock" aria-label="Current time and date">
+          <span class="clock__time" id="clockTime">13:46</span>
+          <span class="clock__date" id="clockDate">Wednesday, 16 December</span>
+        </p>
+      </div>
+
+      <div class="topbar__tools" id="tools">
+        <button class="tool" id="layoutBtn" type="button" aria-label="Keyboard layout, English (US)" aria-haspopup="dialog" aria-expanded="false" aria-controls="layoutPop">
+          <svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg>
+          <span class="tool__label" id="layoutLabel">US</span>
+          <svg class="icon tool__chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        </button>
+
+        <button class="tool tool--compact" id="batteryBtn" type="button" aria-label="Battery, 92 percent (demo data)" aria-haspopup="dialog" aria-expanded="false" aria-controls="batteryPop">
+          <svg class="icon" aria-hidden="true"><use href="#i-battery"/></svg>
+          <span class="tool__label" id="batteryChipLabel">92%</span>
+        </button>
+
+        <span class="tools__divider" id="toolsDivider" aria-hidden="true"></span>
+
+        <button class="power-btn" id="powerBtn" type="button" aria-label="Power options" aria-haspopup="menu" aria-expanded="false" aria-controls="powerPop">
+          <svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>
+        </button>
+
+        <!-- Keyboard layout -->
+        <div class="popover" id="layoutPop" role="dialog" aria-label="Keyboard layout" hidden>
+          <div class="popover__head">
+            <div>
+              <p class="popover__title">Keyboard layout</p>
+              <p class="popover__sub">Applied to your session before sign-in</p>
+            </div>
+          </div>
+          <div class="layout-list" id="layoutList"></div>
+        </div>
+
+        <!-- Battery -->
+        <div class="popover" id="batteryPop" role="dialog" aria-label="Battery" hidden>
+          <div class="popover__head">
+            <div>
+              <p class="popover__title">Battery</p>
+              <p class="popover__sub" id="batteryPopSub">Discharging · Balanced</p>
+            </div>
+            <svg class="icon popover__badge" aria-hidden="true"><use href="#i-battery"/></svg>
+          </div>
+          <div class="battery-big">
+            <span class="battery-big__num" id="batteryBigNum">92%</span>
+            <span class="battery-big__time" id="batteryBigTime">About 5 h 20 min left</span>
+          </div>
+          <div class="meter" id="batteryMeter" role="progressbar" aria-valuenow="92" aria-valuemin="0" aria-valuemax="100" aria-label="Battery charge"><span id="batteryMeterFill"></span></div>
+          <dl class="facts">
+            <div><dt>Power mode</dt><dd id="batteryMode">Balanced</dd></div>
+            <div><dt>Battery health</dt><dd id="batteryHealth">Good</dd></div>
+          </dl>
+        </div>
+
+        <!-- Power -->
+        <div class="popover popover--menu" id="powerPop" role="menu" aria-labelledby="powerBtn" hidden>
+          <div class="menu__head"><span>System</span><span class="menu__host" id="menuHost">studio</span></div>
+          <button class="menu-item" type="button" role="menuitem" data-power="restart">
+            <svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg>
+            <span>Restart</span>
+          </button>
+          <button class="menu-item" type="button" role="menuitem" data-power="shutdown">
+            <svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>
+            <span>Shut down</span>
+          </button>
+          <button class="menu-item" type="button" role="menuitem" data-power="suspend">
+            <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <span>Suspend</span>
+          </button>
+          <button class="menu-item" type="button" role="menuitem" data-power="hibernate" id="hibernateItem" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <span>Hibernate</span>
+          </button>
+          <div class="menu__sep" role="separator"></div>
+          <button class="menu-item" type="button" role="menuitem" id="ttyMenuItem">
+            <svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg>
+            <span>Switch to TTY</span>
+            <span class="menu-item__kbd" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>F2</kbd></span>
+          </button>
+        </div>
+      </div>
+    </header>
+  </div>
 </body>
 </html>
