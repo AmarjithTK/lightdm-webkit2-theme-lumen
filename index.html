@@ -298,6 +298,88 @@
         </div>
       </div>
     </header>
+
+    <main class="stage">
+      <section class="sheet" aria-labelledby="sheetTitle">
+        <div class="sheet__head">
+          <h2 id="sheetTitle">Who's signing in?</h2>
+        </div>
+
+        <form id="loginForm" class="form" data-mode="accounts" novalidate>
+          <div class="accounts-area">
+            <div class="user-grid" id="userGrid" role="radiogroup" aria-label="Accounts"></div>
+            <div class="accounts-actions" id="accountsActions">
+              <button class="other-user-link" id="otherUserCard" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-user-plus"/></svg>
+                <span>Other user</span>
+              </button>
+              <button class="more-btn accounts-more-btn" id="accountsMoreBtn" type="button" aria-expanded="false" aria-controls="userGrid">
+                <span id="accountsMoreLabel">Show all accounts</span>
+                <svg class="icon" aria-hidden="true"><use id="accountsMoreIcon" href="#i-chevron-down"/></svg>
+              </button>
+            </div>
+
+            <div class="other-fields" id="otherFields" hidden>
+              <button class="text-btn other-back" id="otherUserBtn" type="button">
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+                <span>Back to accounts</span>
+              </button>
+              <div class="other-fields__field">
+                <label class="section-label" for="usernameInput">Username</label>
+                <div class="text-field" id="usernameField">
+                  <svg class="icon field-icon" aria-hidden="true"><use href="#i-user"/></svg>
+                  <input id="usernameInput" name="username" type="text" placeholder="e.g. alex" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" aria-describedby="usernameError">
+                </div>
+                <p class="field-error" id="usernameError" role="alert" hidden></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="session-block">
+            <div class="section-head">
+              <span class="section-label" id="sessionLabel">Desktop</span>
+              <span class="section-meta" id="sessionMeta">GNOME 48 · Wayland</span>
+            </div>
+            <div class="session-grid" id="sessionGrid" role="radiogroup" aria-labelledby="sessionLabel"></div>
+            <div class="desktop-more-wrap">
+              <button class="more-btn" id="desktopMoreBtn" type="button" aria-expanded="false" aria-controls="sessionGrid">
+                <span id="desktopMoreLabel">Show all desktops</span>
+                <svg class="icon" aria-hidden="true"><use id="desktopMoreIcon" href="#i-chevron-down"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="password-block">
+            <div class="section-head">
+              <label class="section-label" id="passwordLabel" for="passwordInput">Password</label>
+              <span class="caps-hint" id="capsHint" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>Caps Lock is on</span>
+            </div>
+            <div class="password-field" id="passwordField">
+              <svg class="icon field-icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <input id="passwordInput" name="password" type="password" placeholder="Enter your password" autocomplete="current-password" aria-describedby="passwordError">
+              <button class="icon-btn reveal-btn" id="revealBtn" type="button" aria-label="Show password" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use id="revealIcon" href="#i-eye"/></svg>
+              </button>
+            </div>
+            <p class="auth-message" id="authMessage" role="status" hidden></p>
+            <p class="field-error" id="passwordError" role="alert" hidden></p>
+            <div class="passwordless-note" id="passwordlessNote">
+              <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+              <span>Guest sessions don’t need a password. Everything is cleared when you sign out.</span>
+            </div>
+          </div>
+
+          <button class="submit-btn" id="submitBtn" type="submit">
+            <span id="submitLabel">Sign in as Amarjith</span>
+            <span class="submit-btn__arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <footer class="footer" id="footer">
+      <p class="footer__note"><span class="footer__dot" aria-hidden="true"></span>Prototype demo — any password works</p>
+    </footer>
   </div>
 </body>
 </html>
