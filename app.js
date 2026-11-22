@@ -283,4 +283,169 @@
     power: { btn: el.powerBtn, pop: el.powerPop },
   };
 
+  /* ------------------------------------------------------------------------
+     LightDM bridge
+     Supports classic lightdm-webkit2-greeter 2.2.x (global callbacks, file://
+     scripts, string layouts) and web-greeter / nody-greeter (Qt signals,
+     start_session, dict layouts, battery_data).
+     ------------------------------------------------------------------------ */
+  let infoReturnFocus = null;
+
+  function greeterConfig() {
+    return (window.LUMEN_CONFIG && typeof window.LUMEN_CONFIG === 'object') ? window.LUMEN_CONFIG : {};
+  }
+
+  function toList(value) {
+    if (Array.isArray(value)) return value.map((item) => String(item).trim()).filter(Boolean);
+    if (typeof value === 'string') return value.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean);
+    return [];
+  }
+
+  function uniqueList(list) {
+    return list.filter((item, index) => list.indexOf(item) === index);
+  }
+
+  function readClassicConfig(key) {
+    try {
+      const cfg = window.config || window.greeter_config;
+      if (cfg && typeof cfg.get_str === 'function') return cfg.get_str('lumen', key) || '';
+    } catch { /* Not the classic greeter config object. */ }
+    return '';
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[ch]));
+  }
+
+  function normalizeLiveUser(raw, index) {
+    const username = String(raw.username || raw.name || '').trim();
+    const displayName = String(raw.display_name || raw.real_name || username || 'User').trim();
+    const image = typeof raw.image === 'string' ? raw.image.trim() : '';
+    return {
+      id: username || `user-${index + 1}`,
+      username: username || `user-${index + 1}`,
+      name: displayName || username || 'User',
+      meta: raw.logged_in ? 'Signed in' : 'Account',
+      session: raw.session || '',
+      image,
+      guest: false,
+      passwordless: false,
+    };
+  }
+
+  function inferSessionIcon(raw) {
+    const hay = `${raw.key || ''} ${raw.name || ''} ${raw.comment || ''}`.toLowerCase();
+    if (/gnome|ubuntu/.test(hay)) return 'gnome';
+    if (/plasma|kde/.test(hay)) return 'plasma';
+    if (/hyprland/.test(hay)) return 'hyprland';
+    if (/sway/.test(hay)) return 'sway';
+    if (/xfce/.test(hay)) return 'xfce';
+    if (/cosmic/.test(hay)) return 'cosmic';
+    if (/cinnamon/.test(hay)) return 'cinnamon';
+    if (/budgie/.test(hay)) return 'budgie';
+    if (/\bmate\b/.test(hay)) return 'mate';
+    if (/lxqt|lxde/.test(hay)) return 'lxqt';
+    if (/river/.test(hay)) return 'river';
+    return 'generic';
+  }
+
+  function liveSessionMeta(raw, label) {
+    const comment = String(raw.comment || '').trim();
+    const hay = `${raw.key || ''} ${raw.name || ''} ${raw.comment || ''}`.toLowerCase();
+    let hint = '';
+    if (/wayland|wlroots|hyprland|sway|river|cosmic/.test(hay)) hint = 'Wayland';
+    else if (/xorg|x11|xsession/.test(hay)) hint = 'X11';
+
+    const labelHasHint = hint === 'Wayland' ? /wayland/i.test(label)
+      : hint === 'X11' ? /xorg|x11/i.test(label) : false;
+
+    if (comment && comment.toLowerCase() !== label.toLowerCase() && !labelHasHint) {
+      return hint && !new RegExp(hint, 'i').test(comment) ? `${comment} · ${hint}` : comment;
+    }
+    if (hint && !labelHasHint) return `${label} · ${hint}`;
+    return label;
+  }
+
+  function normalizeLiveSession(raw, index) {
+    const key = String(raw.key || raw.id || `session-${index + 1}`);
+    const name = String(raw.name || key).trim() || key;
+    return {
+      id: key,
+      key,
+      label: name,
+      full: name,
+      meta: liveSessionMeta(raw, name),
+      icon: inferSessionIcon(raw),
+    };
+  }
+
+  function normalizeLiveLayouts(lightdm) {
+    const rawLayouts = Array.isArray(lightdm.layouts) ? lightdm.layouts : [];
+    return rawLayouts.filter(Boolean).map((raw, index) => {
+      const name = String(raw.name || raw.short_description || `layout-${index + 1}`);
+      const label = String(raw.description || raw.short_description || raw.name || name);
+      const code = (name.replace(/[^a-z0-9]/gi, '').slice(0, 2) || label.replace(/[^a-z0-9]/gi, '').slice(0, 2) || 'KB').toUpperCase();
+      return { code: name, short: code, label, raw };
+    });
+  }
+
+  function currentLiveLayoutName(lightdm) {
+    try {
+      const current = lightdm.layout;
+      if (current && typeof current === 'object') return String(current.name || '');
+      return String(current || '');
+    } catch { return ''; }
+  }
+
+  function normalizeLiveGreeter(lightdm) {
+    const hideUsers = Boolean(lightdm.hide_users === true || lightdm.hide_users_hint === true);
+    let allowManualLogin = lightdm.show_manual_login_hint !== false;
+
+    runtime = {
+      live: true,
+      lightdm,
+      hostname: String(lightdm.hostname || 'localhost'),
+      allowManualLogin,
+      caps: {
+        shutdown: lightdm.can_shutdown === true,
+        restart: lightdm.can_restart === true,
+        suspend: lightdm.can_suspend === true,
+        hibernate: lightdm.can_hibernate === true,
+      },
+    };
+
+    const rawUsers = Array.isArray(lightdm.users) ? lightdm.users.slice() : [];
+    let liveUsers = rawUsers.map(normalizeLiveUser).filter((user) => user.username);
+    if (hideUsers) liveUsers = liveUsers.filter((user) => user.guest);
+    if (lightdm.has_guest_account === true) {
+      liveUsers.push({
+        id: GUEST_ID, username: '', name: 'Guest', meta: 'Guest session', session: '',
+        image: '', guest: true, passwordless: true,
+      });
+    }
+    USERS = liveUsers;
+    if (!USERS.length) {
+      runtime.allowManualLogin = true;
+      allowManualLogin = true;
+    }
+
+    const rawSessions = Array.isArray(lightdm.sessions) ? lightdm.sessions.slice() : [];
+    let liveSessions = rawSessions.map(normalizeLiveSession);
+    if (!liveSessions.length) {
+      const fallbackKey = String(lightdm.default_session || '');
+      liveSessions = [{
+        id: fallbackKey || 'default',
+        key: fallbackKey,
+        label: fallbackKey ? 'Default session' : 'Session',
+        full: fallbackKey || 'System default session',
+        meta: fallbackKey ? `${fallbackKey} · System default` : 'System default session',
+        icon: 'generic',
+      }];
+    }
+    SESSIONS = liveSessions;
+    LAYOUTS = normalizeLiveLayouts(lightdm);
+  }
+
 })();
