@@ -190,4 +190,97 @@
     '',
   ].join('\n');
 
+  /* ------------------------------------------------------------------------
+     Element lookup
+     ------------------------------------------------------------------------ */
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    layoutBtn: $('layoutBtn'), layoutLabel: $('layoutLabel'), layoutPop: $('layoutPop'), layoutList: $('layoutList'),
+    batteryBtn: $('batteryBtn'), batteryPop: $('batteryPop'),
+    powerBtn: $('powerBtn'), powerPop: $('powerPop'), ttyMenuItem: $('ttyMenuItem'),
+
+    footer: $('footer'), toolsDivider: $('toolsDivider'), infoDialog: $('infoDialog'), infoTitle: $('infoTitle'), infoBody: $('infoBody'),
+    passwordLabel: $('passwordLabel'), authMessage: $('authMessage'),
+    menuHost: $('menuHost'), hibernateItem: $('hibernateItem'),
+    batteryChipLabel: $('batteryChipLabel'), batteryPopSub: $('batteryPopSub'), batteryBigNum: $('batteryBigNum'),
+    batteryBigTime: $('batteryBigTime'), batteryMeter: $('batteryMeter'), batteryMeterFill: $('batteryMeterFill'),
+    batteryMode: $('batteryMode'), batteryHealth: $('batteryHealth'),
+
+    loginForm: $('loginForm'), userGrid: $('userGrid'), accountsActions: $('accountsActions'),
+    otherUserCard: $('otherUserCard'), otherUserBtn: $('otherUserBtn'),
+    accountsMoreBtn: $('accountsMoreBtn'), accountsMoreLabel: $('accountsMoreLabel'), accountsMoreIcon: $('accountsMoreIcon'),
+    otherFields: $('otherFields'), usernameInput: $('usernameInput'), usernameField: $('usernameField'),
+    usernameError: $('usernameError'), sessionGrid: $('sessionGrid'), sessionMeta: $('sessionMeta'),
+    desktopMoreBtn: $('desktopMoreBtn'), desktopMoreLabel: $('desktopMoreLabel'), desktopMoreIcon: $('desktopMoreIcon'),
+    passwordBlock: document.querySelector('.password-block'), passwordInput: $('passwordInput'),
+    passwordField: $('passwordField'), passwordError: $('passwordError'),
+    capsHint: $('capsHint'), revealBtn: $('revealBtn'), revealIcon: $('revealIcon'),
+    submitBtn: $('submitBtn'), submitLabel: $('submitLabel'),
+
+    confirmDialog: $('confirmDialog'), confirmIcon: $('confirmIcon'), confirmTitle: $('confirmTitle'),
+    confirmBody: $('confirmBody'), confirmAction: $('confirmAction'),
+
+    ttyScreen: $('ttyScreen'), ttyLog: $('ttyLog'), ttyForm: $('ttyForm'), ttyPrompt: $('ttyPrompt'),
+    ttyInput: $('ttyInput'), ttyExit: $('ttyExit'),
+
+    sessionScreen: $('sessionScreen'), sessionCore: $('sessionCore'), sessionAvatar: $('sessionAvatar'),
+    sessionChipIcon: $('sessionChipIcon'), sessionChipText: $('sessionChipText'), sessionTitle: $('sessionTitle'),
+    sessionBody: $('sessionBody'), sessionLoader: $('sessionLoader'), sessionReturn: $('sessionReturn'), sessionNote: $('sessionNote'),
+
+    powerScreen: $('powerScreen'), powerRing: $('powerRing'), powerScreenIcon: $('powerScreenIcon'),
+    powerTitle: $('powerTitle'), powerText: $('powerText'), powerReturn: $('powerReturn'),
+
+    clockTime: $('clockTime'), clockDate: $('clockDate'), announcer: $('announcer'),
+    page: document.querySelector('.page'),
+  };
+
+  /* ------------------------------------------------------------------------
+     State
+     ------------------------------------------------------------------------ */
+  function loadPinned(key, validIds, fallback) {
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw === null) return [...fallback];
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((id, index, list) => validIds.includes(id) && list.indexOf(id) === index);
+      }
+    } catch {
+      /* Storage can be unavailable in kiosk WebKit profiles; fall back to defaults. */
+    }
+    return [...fallback];
+  }
+
+  function savePinned(key, list) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(list));
+    } catch {
+      /* Non-fatal in the prototype. */
+    }
+  }
+
+  let state;
+
+  const ttyState = { step: 'login', login: '' };
+
+  let openPopoverName = null;
+  let signInTimer = null;
+  let ttyTimer = null;
+  let announceTimer = null;
+  let sessionTimers = [];
+  let powerTimers = [];
+
+  const getCurrentUser = () => USERS.find((user) => user.id === state.userId) || USERS[0] || null;
+  const getSession = (id = state.sessionId) => SESSIONS.find((session) => session.id === id)
+    || SESSIONS[0]
+    || { id: 'default', key: '', label: 'Default session', full: 'Default session', meta: 'Default session', icon: 'generic' };
+  const getLayout = (code = state.layoutCode) => LAYOUTS.find((layout) => layout.code === code) || LAYOUTS[0] || null;
+
+  const POPOVERS = {
+    layout: { btn: el.layoutBtn, pop: el.layoutPop },
+    battery: { btn: el.batteryBtn, pop: el.batteryPop },
+    power: { btn: el.powerBtn, pop: el.powerPop },
+  };
+
 })();
