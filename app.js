@@ -448,4 +448,115 @@
     LAYOUTS = normalizeLiveLayouts(lightdm);
   }
 
+  function setupDemoRuntime() {
+    runtime = {
+      live: false,
+      lightdm: null,
+      hostname: 'studio',
+      allowManualLogin: true,
+      caps: { shutdown: true, restart: true, suspend: true, hibernate: false },
+    };
+    USERS = DEMO_USERS.map((user) => ({ ...user }));
+    SESSIONS = DEMO_SESSIONS.map((session) => ({ ...session, icon: session.id }));
+    LAYOUTS = DEMO_LAYOUTS.map((layout) => ({ ...layout }));
+  }
+
+  function buildInitialState() {
+    const config = greeterConfig();
+    const live = runtime.live;
+    const validUserIds = USERS.map((user) => user.id);
+    const validSessionIds = SESSIONS.map((session) => session.id);
+
+    const configUsers = uniqueList([...toList(config.favoriteUsers), ...toList(readClassicConfig('favorite_users'))])
+      .filter((id) => validUserIds.includes(id));
+    const configSessions = uniqueList([...toList(config.favoriteSessions), ...toList(readClassicConfig('favorite_sessions'))])
+      .filter((id) => validSessionIds.includes(id));
+
+    const defaultPinnedUsers = live
+      ? configUsers
+      : (configUsers.length ? configUsers : DEFAULT_PINNED_USERS.filter((id) => validUserIds.includes(id)));
+    const defaultPinnedSessions = live
+      ? configSessions
+      : (configSessions.length ? configSessions : DEFAULT_PINNED.filter((id) => validSessionIds.includes(id)));
+
+    const pinnedUsers = loadPinned(USER_PIN_STORAGE_KEY, validUserIds, defaultPinnedUsers)
+      .filter((id) => validUserIds.includes(id));
+    const pinnedSessions = loadPinned(PIN_STORAGE_KEY, validSessionIds, defaultPinnedSessions)
+      .filter((id) => validSessionIds.includes(id));
+
+    const preferred = live && runtime.lightdm ? String(runtime.lightdm.default_session || '') : '';
+    const defaultSessionId = SESSIONS.some((session) => session.id === preferred) ? preferred : SESSIONS[0].id;
+
+    const userSessions = {};
+    USERS.forEach((user) => {
+      userSessions[user.id] = user.session && validSessionIds.includes(user.session) ? user.session : defaultSessionId;
+    });
+
+    let userId = '';
+
+    if (live && runtime.lightdm) {
+      const ldm = runtime.lightdm;
+      const guestSelected = (ldm.select_guest_hint === true || ldm.select_guest === true)
+        && USERS.some((user) => user.id === GUEST_ID);
+      if (guestSelected) {
+        userId = GUEST_ID;
+      } else {
+        const wanted = String(ldm.select_user_hint || ldm.select_user || '');
+        const match = USERS.find((user) => user.id === wanted && !user.guest)
+          || USERS.find((user) => !user.guest)
+          || USERS[0];
+        userId = match ? match.id : '';
+      }
+    } else {
+      userId = USERS.some((user) => user.id === 'amarjith') ? 'amarjith' : (USERS[0] ? USERS[0].id : '');
+    }
+
+    const sessionId = userSessions[userId] || defaultSessionId;
+
+    let layoutCode = LAYOUTS[0] ? LAYOUTS[0].code : '';
+    if (live && runtime.lightdm) {
+      const current = currentLiveLayoutName(runtime.lightdm);
+      const found = LAYOUTS.find((layout) => layout.code === current);
+      if (found) layoutCode = found.code;
+    }
+
+    return {
+      userId,
+      sessionId,
+      userSessions,
+      pinnedUsers,
+      userExpanded: false,
+      pinnedSessions,
+      desktopExpanded: false,
+      layoutCode,
+      mode: USERS.length ? 'accounts' : 'other',
+      signingIn: false,
+      passwordVisible: false,
+      pendingPower: null,
+      powerAction: null,
+      powerSettled: false,
+    };
+  }
+
+  /* ---------- Avatar helpers (live LightDM user images with SVG fallback) ---------- */
+  function fallbackAvatar(user, displayName) {
+    if (!runtime.live && user && AVATARS[user.id]) return AVATARS[user.id];
+    return initialAvatar((user && (user.name || user.username)) || displayName || 'User');
+  }
+
+  function avatarMarkup(user, displayName) {
+    const fallback = fallbackAvatar(user, displayName);
+    if (user && user.image) {
+      return `<span class="avatar__fallback">${fallback}</span><img class="avatar__img" src="${escapeHtml(user.image)}" alt="" data-avatar-img>`;
+    }
+    return fallback;
+  }
+
+  function bindAvatarErrors(container) {
+    if (!container) return;
+    container.querySelectorAll('img[data-avatar-img]').forEach((img) => {
+      img.addEventListener('error', () => img.remove(), { once: true });
+    });
+  }
+
 })();
