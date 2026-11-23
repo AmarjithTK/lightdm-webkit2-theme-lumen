@@ -772,4 +772,80 @@
     updateSubmitLabel();
   }
 
+  /* ------------------------------------------------------------------------
+     Account pinning + expansion
+     ------------------------------------------------------------------------ */
+  function toggleUserPin(id) {
+    if (!USERS.some((user) => user.id === id)) return;
+    const user = USERS.find((item) => item.id === id);
+    const index = state.pinnedUsers.indexOf(id);
+    let pinnedNow;
+
+    if (index === -1) {
+      state.pinnedUsers.push(id);
+      pinnedNow = true;
+    } else {
+      state.pinnedUsers.splice(index, 1);
+      pinnedNow = false;
+    }
+
+    savePinned(USER_PIN_STORAGE_KEY, state.pinnedUsers);
+    renderUsers();
+    syncSelection();
+
+    const focusTarget = el.userGrid.querySelector(`.user-pin-btn[data-user-pin="${id}"]`)
+      || el.userGrid.querySelector('.user-card[aria-checked="true"]')
+      || (el.accountsMoreBtn.hidden ? null : el.accountsMoreBtn);
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
+    announce(pinnedNow ? `${user.name} pinned to favorites.` : `${user.name} unpinned from favorites.`);
+  }
+
+  function toggleAccountsExpanded() {
+    state.userExpanded = !state.userExpanded;
+    renderUsers();
+    syncSelection();
+    el.accountsMoreBtn.focus({ preventScroll: true });
+    announce(state.userExpanded
+      ? `Showing all ${USERS.length} accounts.`
+      : 'Showing pinned favorites and a short account list.');
+  }
+
+  /* ------------------------------------------------------------------------
+     Desktop pinning + expansion
+     ------------------------------------------------------------------------ */
+  function togglePin(id) {
+    const session = getSession(id);
+    if (!session || !SESSIONS.some((item) => item.id === id)) return;
+
+    const index = state.pinnedSessions.indexOf(id);
+    let pinnedNow;
+    if (index === -1) {
+      state.pinnedSessions.push(id);
+      pinnedNow = true;
+    } else {
+      state.pinnedSessions.splice(index, 1);
+      pinnedNow = false;
+    }
+
+    savePinned(PIN_STORAGE_KEY, state.pinnedSessions);
+    renderSessions();
+    syncSelection();
+
+    const focusTarget = el.sessionGrid.querySelector(`.pin-btn[data-pin="${id}"]`)
+      || el.sessionGrid.querySelector('.session-select[aria-checked="true"]')
+      || (el.desktopMoreBtn.hidden ? null : el.desktopMoreBtn);
+    if (focusTarget) focusTarget.focus({ preventScroll: true });
+    announce(pinnedNow ? `${session.full} pinned to favorites.` : `${session.full} unpinned from favorites.`);
+  }
+
+  function toggleDesktopExpanded() {
+    state.desktopExpanded = !state.desktopExpanded;
+    renderSessions();
+    syncSelection();
+    el.desktopMoreBtn.focus({ preventScroll: true });
+    announce(state.desktopExpanded
+      ? `Showing all ${SESSIONS.length} desktops.`
+      : 'Showing pinned favorites and a short list.');
+  }
+
 })();
