@@ -559,4 +559,95 @@
     });
   }
 
+  /* ------------------------------------------------------------------------
+     Clock
+     ------------------------------------------------------------------------ */
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(now);
+    const dayAndMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(now);
+
+    el.clockTime.textContent = `${hh}:${mm}`;
+    el.clockDate.textContent = `${weekday}, ${dayAndMonth}`;
+    document.title = `${hh}:${mm} · Lumen`;
+  }
+
+  /* ------------------------------------------------------------------------
+     Rendering: accounts (pinned favorites first, expandable list)
+     ------------------------------------------------------------------------ */
+  function orderedUsers() {
+    const pinned = state.pinnedUsers
+      .map((id) => USERS.find((user) => user.id === id))
+      .filter(Boolean);
+    const rest = USERS.filter((user) => !state.pinnedUsers.includes(user.id));
+    return [...pinned, ...rest];
+  }
+
+  function visibleUsers() {
+    const order = orderedUsers();
+    if (state.userExpanded) return order;
+
+    const pinnedCount = Math.min(state.pinnedUsers.length, order.length);
+    const capacity = Math.min(order.length, Math.max(ACCOUNT_COLLAPSED_SLOTS, pinnedCount));
+    const visible = order.slice(0, capacity);
+    const selected = getCurrentUser();
+
+    // The active account must never disappear behind "Show all".
+    if (selected && !visible.includes(selected)) {
+      if (pinnedCount < ACCOUNT_COLLAPSED_SLOTS && visible.length === ACCOUNT_COLLAPSED_SLOTS) {
+        visible[visible.length - 1] = selected;
+      } else {
+        visible.push(selected);
+      }
+    }
+    return visible;
+  }
+
+  function updateAccountsMore() {
+    const total = USERS.length;
+    const visibleCount = el.userGrid.querySelectorAll('.user-card-wrap').length;
+    const hasMore = state.userExpanded || visibleCount < total;
+    el.accountsMoreBtn.hidden = !hasMore;
+    el.accountsMoreLabel.textContent = state.userExpanded ? 'Show fewer accounts' : `Show all ${total} accounts`;
+    el.accountsMoreIcon.setAttribute('href', state.userExpanded ? '#i-chevron-up' : '#i-chevron-down');
+    el.accountsMoreBtn.setAttribute('aria-expanded', String(state.userExpanded));
+  }
+
+  function renderUsers() {
+    const visible = visibleUsers();
+    const pinned = new Set(state.pinnedUsers);
+
+    el.userGrid.innerHTML = visible.map((user) => {
+      const selected = user.id === state.userId;
+      const isPinned = pinned.has(user.id);
+      const pinLabel = isPinned
+        ? `Unpin ${user.name} from favorites`
+        : `Pin ${user.name} to favorites`;
+
+      return `
+        <div class="user-card-wrap${selected ? ' is-selected' : ''}" data-user="${escapeHtml(user.id)}" role="presentation">
+          <button class="user-card" type="button" role="radio" aria-checked="${selected}"
+                  data-user="${escapeHtml(user.id)}" tabindex="${selected ? '0' : '-1'}"
+                  aria-label="${escapeHtml(user.name)}, ${escapeHtml(user.meta)}${isPinned ? ', pinned to favorites' : ''}">
+            <span class="avatar">${avatarMarkup(user)}</span>
+            <span class="user-card__text">
+              <span class="user-card__name">${escapeHtml(user.name)}</span>
+              <span class="user-card__meta">${escapeHtml(user.meta)}</span>
+            </span>
+            <span class="user-card__check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>
+          </button>
+          <button class="pin-btn user-pin-btn${isPinned ? ' is-pinned' : ''}" type="button" data-user-pin="${escapeHtml(user.id)}"
+                  tabindex="${isPinned || selected ? '0' : '-1'}"
+                  aria-pressed="${isPinned}" aria-label="${escapeHtml(pinLabel)}" title="${isPinned ? 'Unpin from favorites' : 'Pin to favorites'}">
+            <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          </button>
+        </div>`;
+    }).join('');
+
+    bindAvatarErrors(el.userGrid);
+    updateAccountsMore();
+  }
+
 })();
