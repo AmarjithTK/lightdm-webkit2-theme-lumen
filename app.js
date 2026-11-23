@@ -650,4 +650,126 @@
     updateAccountsMore();
   }
 
+  /* ------------------------------------------------------------------------
+     Rendering: desktops (pinned favorites first, expandable list)
+     ------------------------------------------------------------------------ */
+  function orderedSessions() {
+    const pinned = state.pinnedSessions
+      .map((id) => SESSIONS.find((session) => session.id === id))
+      .filter(Boolean);
+    const rest = SESSIONS.filter((session) => !state.pinnedSessions.includes(session.id));
+    return [...pinned, ...rest];
+  }
+
+  function visibleSessions() {
+    const order = orderedSessions();
+    if (state.desktopExpanded) return order;
+
+    const pinnedCount = Math.min(state.pinnedSessions.length, order.length);
+    const capacity = Math.min(order.length, Math.max(COLLAPSED_SLOTS, pinnedCount));
+    const visible = order.slice(0, capacity);
+    const selected = getSession();
+
+    // The active desktop must never disappear behind "Show all".
+    if (!visible.includes(selected)) {
+      if (pinnedCount < COLLAPSED_SLOTS && visible.length === COLLAPSED_SLOTS) {
+        visible[visible.length - 1] = selected;
+      } else {
+        visible.push(selected);
+      }
+    }
+    return visible;
+  }
+
+  function updateDesktopMore() {
+    const total = SESSIONS.length;
+    const visibleCount = el.sessionGrid.querySelectorAll('.session-tile-wrap').length;
+    const hasMore = state.desktopExpanded || visibleCount < total;
+    el.desktopMoreBtn.hidden = !hasMore;
+    el.desktopMoreBtn.parentElement.hidden = !hasMore;
+    el.desktopMoreLabel.textContent = state.desktopExpanded ? 'Show fewer desktops' : `Show all ${total} desktops`;
+    el.desktopMoreIcon.setAttribute('href', state.desktopExpanded ? '#i-chevron-up' : '#i-chevron-down');
+    el.desktopMoreBtn.setAttribute('aria-expanded', String(state.desktopExpanded));
+  }
+
+  function renderSessions() {
+    const visible = visibleSessions();
+    const pinned = new Set(state.pinnedSessions);
+
+    el.sessionGrid.innerHTML = visible.map((session) => {
+      const selected = session.id === state.sessionId;
+      const isPinned = pinned.has(session.id);
+      const pinLabel = isPinned
+        ? `Unpin ${session.full} from favorites`
+        : `Pin ${session.full} to favorites`;
+      const icon = session.icon || session.id;
+      return `
+        <div class="session-tile-wrap${selected ? ' is-selected' : ''}" data-session="${icon}" role="presentation">
+          <button class="session-select" type="button" role="radio" aria-checked="${selected}"
+                  data-session="${session.id}" tabindex="${selected ? '0' : '-1'}"
+                  aria-label="${escapeHtml(session.meta)}${isPinned ? ', pinned to favorites' : ''}">
+            <svg class="session-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#s-${icon}"/></svg>
+            <span class="session-name">${escapeHtml(session.label)}</span>
+          </button>
+          <button class="pin-btn${isPinned ? ' is-pinned' : ''}" type="button" data-pin="${session.id}"
+                  tabindex="${isPinned || selected ? '0' : '-1'}"
+                  aria-pressed="${isPinned}" aria-label="${pinLabel}" title="${isPinned ? 'Unpin from favorites' : 'Pin to favorites'}">
+            <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          </button>
+        </div>`;
+    }).join('');
+
+    updateDesktopMore();
+  }
+
+  function isPasswordless() {
+    const user = getCurrentUser();
+    return state.mode === 'accounts' && Boolean(user && user.passwordless);
+  }
+
+  function syncPasswordUi() {
+    const passwordless = isPasswordless();
+    el.passwordBlock.classList.toggle('is-passwordless', passwordless);
+    el.passwordInput.disabled = passwordless;
+    if (passwordless) {
+      el.passwordInput.value = '';
+      resetPasswordReveal();
+      clearFieldError('password');
+      el.capsHint.hidden = true;
+    }
+  }
+
+  function updateSubmitLabel() {
+    if (state.signingIn) return;
+    const user = getCurrentUser();
+    if (state.mode === 'other' || !user) el.submitLabel.textContent = 'Sign in';
+    else if (user.passwordless) el.submitLabel.textContent = 'Start guest session';
+    else el.submitLabel.textContent = `Sign in as ${user.name}`;
+  }
+
+  function syncSelection() {
+    el.userGrid.querySelectorAll('.user-card').forEach((card) => {
+      const selected = card.dataset.user === state.userId;
+      card.setAttribute('aria-checked', String(selected));
+      card.tabIndex = selected ? 0 : -1;
+      const wrap = card.closest('.user-card-wrap');
+      if (wrap) wrap.classList.toggle('is-selected', selected);
+      const pin = wrap ? wrap.querySelector('.user-pin-btn') : null;
+      if (pin) pin.tabIndex = (selected || pin.classList.contains('is-pinned')) ? 0 : -1;
+    });
+    el.sessionGrid.querySelectorAll('.session-select').forEach((tile) => {
+      const selected = tile.dataset.session === state.sessionId;
+      tile.setAttribute('aria-checked', String(selected));
+      tile.tabIndex = selected ? 0 : -1;
+      const wrap = tile.closest('.session-tile-wrap');
+      if (wrap) wrap.classList.toggle('is-selected', selected);
+      // Keep the roving focus tight: a pin is tabbable when it is pinned or when its tile is selected.
+      const pin = wrap ? wrap.querySelector('.pin-btn') : null;
+      if (pin) pin.tabIndex = (selected || pin.classList.contains('is-pinned')) ? 0 : -1;
+    });
+    el.sessionMeta.textContent = getSession().meta;
+    syncPasswordUi();
+    updateSubmitLabel();
+  }
+
 })();
