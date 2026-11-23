@@ -848,4 +848,78 @@
       : 'Showing pinned favorites and a short list.');
   }
 
+  /* ------------------------------------------------------------------------
+     Keyboard layout
+     ------------------------------------------------------------------------ */
+  function renderLayout() {
+    const active = getLayout();
+    if (!active) {
+      el.layoutBtn.hidden = true;
+      el.layoutList.innerHTML = '';
+      return;
+    }
+    el.layoutLabel.textContent = active.short;
+    el.layoutBtn.setAttribute('aria-label', `Keyboard layout, ${active.label}`);
+    el.layoutList.innerHTML = LAYOUTS.map((layout) => {
+      const selected = layout.code === active.code;
+      return `
+        <button class="layout-item${selected ? ' is-active' : ''}" type="button" data-layout="${escapeHtml(layout.code)}" aria-pressed="${selected}">
+          <span class="layout-code" aria-hidden="true">${escapeHtml(layout.short)}</span>
+          <span class="layout-name">${escapeHtml(layout.label)}</span>
+          ${selected ? '<svg class="icon layout-check" aria-hidden="true"><use href="#i-check"/></svg>' : ''}
+        </button>`;
+    }).join('');
+  }
+
+  /* ------------------------------------------------------------------------
+     Errors + password field
+     ------------------------------------------------------------------------ */
+  function setFieldError(kind, message) {
+    const isUser = kind === 'username';
+    const field = isUser ? el.usernameField : el.passwordField;
+    const errorEl = isUser ? el.usernameError : el.passwordError;
+    const input = isUser ? el.usernameInput : el.passwordInput;
+
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+    input.setAttribute('aria-invalid', 'true');
+    field.classList.remove('is-invalid');
+    void field.offsetWidth;
+    field.classList.add('is-invalid');
+  }
+
+  function clearFieldError(kind) {
+    const isUser = kind === 'username';
+    const field = isUser ? el.usernameField : el.passwordField;
+    const errorEl = isUser ? el.usernameError : el.passwordError;
+    const input = isUser ? el.usernameInput : el.passwordInput;
+
+    errorEl.hidden = true;
+    errorEl.textContent = '';
+    input.removeAttribute('aria-invalid');
+    field.classList.remove('is-invalid');
+  }
+
+  function clearErrors() {
+    clearFieldError('username');
+    clearFieldError('password');
+  }
+
+  function resetPasswordReveal() {
+    state.passwordVisible = false;
+    el.passwordInput.type = 'password';
+    el.revealBtn.setAttribute('aria-pressed', 'false');
+    el.revealBtn.setAttribute('aria-label', 'Show password');
+    el.revealIcon.setAttribute('href', '#i-eye');
+  }
+
+  function clearPassword() {
+    el.passwordInput.value = '';
+    resetPasswordReveal();
+    resetLivePromptUi();
+    clearAuthMessage();
+    clearFieldError('password');
+    el.capsHint.hidden = true;
+  }
+
 })();
