@@ -1002,4 +1002,122 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     Sign in
+     ------------------------------------------------------------------------ */
+  function setSubmitting(busy) {
+    state.signingIn = busy;
+    el.submitBtn.disabled = busy;
+    if (busy) el.submitLabel.textContent = 'Signing in…';
+    else updateSubmitLabel();
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (state.signingIn) return;
+    if (runtime.live) {
+      handleLiveSubmit();
+      return;
+    }
+
+    clearErrors();
+
+    const user = state.mode === 'other' ? null : getCurrentUser();
+    const displayName = state.mode === 'other' ? el.usernameInput.value : user.name;
+    const passwordless = state.mode === 'accounts' && Boolean(user && user.passwordless);
+
+    setSubmitting(true);
+    window.clearTimeout(signInTimer);
+    signInTimer = window.setTimeout(() => showSession({ user, displayName, passwordless }), 420);
+  }
+
+  function showSession({ user, displayName, passwordless = false }) {
+    clearSessionTimers();
+    window.clearTimeout(signInTimer);
+    setSubmitting(false);
+
+    const session = getSession();
+    const icon = session.icon || session.id;
+    const sessionPhrase = session.meta.includes(' · ') ? session.meta.replace(' · ', ' on ') : (session.meta || session.full);
+
+    el.sessionScreen.dataset.session = icon;
+    el.sessionChipIcon.setAttribute('href', `#s-${icon}`);
+    el.sessionChipText.textContent = session.meta;
+    el.sessionAvatar.innerHTML = avatarMarkup(user, displayName);
+    bindAvatarErrors(el.sessionAvatar);
+    el.sessionTitle.textContent = `Welcome back, ${displayName}.`;
+    el.sessionBody.textContent = passwordless
+      ? `Starting a temporary guest session on ${sessionPhrase}…`
+      : `Unlocking your keyring and starting ${sessionPhrase}…`;
+    el.sessionCore.classList.remove('is-ready');
+    el.sessionLoader.hidden = false;
+    el.sessionReturn.hidden = true;
+    el.sessionNote.hidden = true;
+    el.sessionScreen.classList.remove('is-leaving');
+    el.sessionScreen.hidden = false;
+    syncBodyLock();
+    el.sessionScreen.focus({ preventScroll: true });
+    announce(`Signing in as ${displayName} with ${session.meta}.`);
+
+    // Demo only: the live path (beginLiveSession) starts LightDM directly with no dark overlay.
+    sessionTimers.push(window.setTimeout(() => {
+      el.sessionLoader.hidden = true;
+      el.sessionBody.textContent = `This is where your desktop begins. In the installed greeter, LightDM takes over at this point and starts ${session.full}.`;
+      el.sessionNote.hidden = false;
+      el.sessionReturn.hidden = false;
+      el.sessionCore.classList.add('is-ready');
+      el.sessionReturn.focus({ preventScroll: true });
+      announce('Session handoff. This is where LightDM starts the desktop.');
+    }, 1750));
+  }
+
+  /* ------------------------------------------------------------------------
+     Returning to a clean greeter
+     ------------------------------------------------------------------------ */
+  function resetGreeter() {
+    clearSessionTimers();
+    clearPowerTimers();
+    window.clearTimeout(signInTimer);
+    if (runtime.live) cancelLiveAuthentication();
+
+    setSubmitting(false);
+    clearPassword();
+    clearErrors();
+    clearAuthMessage();
+    el.usernameInput.value = '';
+    el.capsHint.hidden = true;
+
+    if (state.mode !== 'accounts' && USERS.length) setMode('accounts', { moveFocus: false });
+
+    el.sessionScreen.hidden = true;
+    el.sessionScreen.classList.remove('is-leaving');
+    el.powerScreen.hidden = true;
+    el.powerScreen.classList.remove('is-leaving');
+    el.ttyScreen.hidden = true;
+
+    state.powerAction = null;
+    state.powerSettled = false;
+    state.pendingPower = null;
+    el.powerRing.classList.remove('is-still');
+    el.powerReturn.hidden = true;
+
+    closePopovers();
+    syncBodyLock();
+    updateClock();
+    syncSelection();
+  }
+
+  function returnToGreeter({ focus = true } = {}) {
+    resetGreeter();
+    if (focus) {
+      window.requestAnimationFrame(() => {
+        const target = state.mode === 'other'
+          ? el.usernameInput
+          : isPasswordless() ? el.submitBtn : el.passwordInput;
+        target.focus({ preventScroll: true });
+      });
+    }
+    announce('Returned to the sign-in screen.');
+  }
+
 })();
