@@ -922,4 +922,84 @@
     el.capsHint.hidden = true;
   }
 
+  /* ------------------------------------------------------------------------
+     Account / desktop selection
+     ------------------------------------------------------------------------ */
+  function selectUser(id) {
+    if (state.signingIn) return;
+    const changed = state.userId !== id;
+    if (changed && runtime.live) cancelLiveAuthentication();
+    state.userId = id;
+    if (changed) {
+      state.sessionId = state.userSessions[id] || getSession().id;
+      clearPassword();
+      renderSessions();
+    }
+    clearFieldError('password');
+    syncSelection();
+    if (changed) {
+      const user = getCurrentUser();
+      announce(`${user ? user.name : id} selected. Last desktop: ${getSession().meta}.`);
+    }
+  }
+
+  function selectSession(id) {
+    if (state.sessionId === id) return;
+    state.sessionId = id;
+    if (state.mode === 'accounts') state.userSessions[state.userId] = id;
+    clearErrors();
+    syncSelection();
+    announce(`Desktop set to ${getSession().meta}.`);
+  }
+
+  function handleRadioKeys(event, onSelect) {
+    const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+
+    const items = [...event.currentTarget.querySelectorAll('[role="radio"]')];
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+
+    event.preventDefault();
+    let next = index;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % items.length;
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+
+    const target = items[next];
+    onSelect(target.dataset.user || target.dataset.session);
+    target.focus({ preventScroll: true });
+  }
+
+  function setMode(nextMode, { moveFocus = true } = {}) {
+    if (state.signingIn) return;
+    const toOther = nextMode === 'other';
+    if (runtime.live && liveAuth.phase !== 'idle') cancelLiveAuthentication();
+    state.mode = toOther ? 'other' : 'accounts';
+
+    clearErrors();
+    clearPassword();
+    el.usernameInput.value = '';
+
+    // Other-user sign-in keeps the current desktop; returning restores the account's own choice.
+    if (!toOther) state.sessionId = state.userSessions[state.userId] || state.sessionId;
+
+    el.loginForm.dataset.mode = state.mode;
+    el.userGrid.hidden = toOther;
+    el.accountsActions.hidden = toOther;
+    el.otherFields.hidden = !toOther;
+    renderUsers();
+    renderSessions();
+    syncSelection();
+
+    if (moveFocus) {
+      if (toOther) el.usernameInput.focus({ preventScroll: true });
+      else {
+        const selectedCard = el.userGrid.querySelector('.user-card[aria-checked="true"]');
+        if (selectedCard) selectedCard.focus({ preventScroll: true });
+      }
+    }
+  }
+
 })();
