@@ -381,5 +381,83 @@
       <p class="footer__note"><span class="footer__dot" aria-hidden="true"></span>Prototype demo — any password works</p>
     </footer>
   </div>
+
+  <!-- Confirm power action -->
+  <dialog class="dialog" id="confirmDialog" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
+    <form method="dialog" class="dialog__panel">
+      <div class="dialog__head">
+        <div class="dialog__icon" aria-hidden="true"><svg class="icon"><use id="confirmIcon" href="#i-power"/></svg></div>
+        <h2 id="confirmTitle">Shut down this computer?</h2>
+      </div>
+      <p id="confirmBody">All users are signed out. The system will power off safely.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" type="submit" value="cancel">Cancel</button>
+        <button class="btn btn--primary" id="confirmAction" type="submit" value="confirm">Shut down</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Generic information dialog (live LightDM messages, TTY hint, power errors) -->
+  <dialog class="dialog" id="infoDialog" aria-labelledby="infoTitle" aria-describedby="infoBody">
+    <form method="dialog" class="dialog__panel">
+      <div class="dialog__head">
+        <div class="dialog__icon dialog__icon--info" aria-hidden="true"><svg class="icon"><use href="#i-info"/></svg></div>
+        <h2 id="infoTitle">Notice</h2>
+      </div>
+      <p id="infoBody"></p>
+      <div class="dialog__actions">
+        <button class="btn btn--primary" type="submit" value="ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- TTY -->
+  <section class="tty" id="ttyScreen" role="dialog" aria-modal="true" aria-label="Terminal, tty2" tabindex="-1" hidden>
+    <div class="tty__body">
+      <div class="tty__log" id="ttyLog"></div>
+      <form class="tty__line" id="ttyForm" autocomplete="off">
+        <label class="tty__prompt" id="ttyPrompt" for="ttyInput">lumen-greeter login:</label>
+        <input class="tty__input" id="ttyInput" name="ttyInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </form>
+    </div>
+    <p class="tty__note">Preview terminal. In the installed greeter this switches the display to a real virtual console.</p>
+    <button class="tty__exit" id="ttyExit" type="button">
+      <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg>
+      <span>Return to greeter</span>
+      <span class="tty__keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>F1</kbd></span>
+    </button>
+  </section>
+
+  <!-- Session handoff -->
+  <section class="screen screen--session" id="sessionScreen" role="dialog" aria-modal="true" aria-labelledby="sessionTitle" tabindex="-1" hidden>
+    <div class="session-halo" aria-hidden="true"></div>
+    <div class="session-core" id="sessionCore">
+      <div class="session-avatar" id="sessionAvatar"></div>
+      <span class="session-chip" id="sessionChip">
+        <svg class="session-chip__icon" viewBox="0 0 24 24" aria-hidden="true"><use id="sessionChipIcon" href="#s-gnome"/></svg>
+        <span id="sessionChipText">GNOME 48 · Wayland</span>
+      </span>
+      <h2 id="sessionTitle">Welcome back, Amarjith.</h2>
+      <p id="sessionBody">Unlocking your keyring and starting your desktop…</p>
+      <div class="session-loader" id="sessionLoader" aria-hidden="true"><span></span><span></span><span></span></div>
+      <button class="btn btn--light" id="sessionReturn" type="button" hidden>Back to greeter</button>
+      <p class="session-note" id="sessionNote" hidden>Prototype boundary — LightDM would start the desktop here.</p>
+    </div>
+  </section>
+
+  <!-- Power state -->
+  <section class="screen screen--power" id="powerScreen" role="dialog" aria-modal="true" aria-labelledby="powerTitle" tabindex="-1" hidden>
+    <div class="power-core">
+      <div class="power-ring" id="powerRing" aria-hidden="true"><svg class="icon"><use id="powerScreenIcon" href="#i-power"/></svg></div>
+      <h2 id="powerTitle">Powering off…</h2>
+      <p id="powerText">Closing applications and services.</p>
+      <button class="btn btn--light" id="powerReturn" type="button" hidden>Return to greeter</button>
+    </div>
+  </section>
+
+  <div class="sr-only" id="announcer" aria-live="polite"></div>
+
+  <script src="theme-config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
