@@ -883,6 +883,94 @@
   }
 
   /* ------------------------------------------------------------------------
+     Small helpers
+     ------------------------------------------------------------------------ */
+  function announce(message) {
+    window.clearTimeout(announceTimer);
+    el.announcer.textContent = '';
+    announceTimer = window.setTimeout(() => { el.announcer.textContent = message; }, 30);
+  }
+
+  function syncBodyLock() {
+    const locked = !el.ttyScreen.hidden || !el.sessionScreen.hidden || !el.powerScreen.hidden
+      || el.confirmDialog.open || el.infoDialog.open;
+    document.body.classList.toggle('is-locked', locked);
+    if (el.page) el.page.inert = locked;
+  }
+
+  function showInfo(title, body, returnFocusEl) {
+    if (el.confirmDialog.open) el.confirmDialog.close('cancel');
+    const active = document.activeElement;
+    infoReturnFocus = returnFocusEl || (active && active !== document.body && !el.infoDialog.contains(active) ? active : null);
+    el.infoTitle.textContent = title;
+    el.infoBody.textContent = body;
+    if (!el.infoDialog.open) {
+      if (typeof el.infoDialog.showModal === 'function') el.infoDialog.showModal();
+      else el.infoDialog.setAttribute('open', '');
+    }
+    syncBodyLock();
+  }
+
+  el.infoDialog.addEventListener('close', () => {
+    syncBodyLock();
+    const fallback = isPasswordless() ? el.submitBtn : (state.mode === 'other' ? el.usernameInput : el.passwordInput);
+    const preferred = infoReturnFocus;
+    infoReturnFocus = null;
+    const focusTarget = () => {
+      if (document.body.classList.contains('is-locked')) return;
+      const validPreferred = preferred && document.contains(preferred) && !preferred.closest('[hidden]') && !preferred.disabled;
+      const target = validPreferred ? preferred : fallback;
+      if (target && document.contains(target) && !target.disabled && !target.closest('[hidden]')) {
+        target.focus({ preventScroll: true });
+      }
+    };
+    // Some engines restore dialog focus asynchronously after the close event; re-assert briefly.
+    window.requestAnimationFrame(focusTarget);
+    window.setTimeout(focusTarget, 60);
+  });
+
+  el.infoDialog.addEventListener('click', (event) => {
+    if (event.target === el.infoDialog) el.infoDialog.close('ok');
+  });
+
+  function clearSessionTimers() {
+    sessionTimers.forEach((id) => window.clearTimeout(id));
+    sessionTimers = [];
+  }
+
+  function clearPowerTimers() {
+    powerTimers.forEach((id) => window.clearTimeout(id));
+    powerTimers = [];
+  }
+
+  function clearTtyTimer() {
+    window.clearTimeout(ttyTimer);
+    ttyTimer = null;
+  }
+
+  function escapeInitial(name) {
+    const match = String(name).trim().match(/[A-Za-z0-9]/);
+    return match ? match[0].toUpperCase() : '?';
+  }
+
+  function initialAvatar(name) {
+    const palettes = [
+      ['#74455F', '#A26A82', '#F0B36A'],
+      ['#2C6B5D', '#509482', '#F2C46B'],
+      ['#345F9B', '#5E8BCA', '#F2B56B'],
+      ['#A8662A', '#D48F4A', '#F6D08F'],
+      ['#566F3E', '#7F9B5C', '#F2D58A'],
+      ['#5B4A91', '#8673C1', '#F4B88A'],
+      ['#A84C62', '#D07488', '#F5C7A6'],
+      ['#245045', '#3B6C5E', '#E9B56B'],
+    ];
+    let hash = 0;
+    for (const ch of String(name || 'User')) hash = ((hash * 31) + ch.charCodeAt(0)) >>> 0;
+    const [bg, shape, accent] = palettes[hash % palettes.length];
+    return letterAvatar(escapeInitial(name), bg, shape, accent);
+  }
+
+  /* ------------------------------------------------------------------------
      Clock
      ------------------------------------------------------------------------ */
   function updateClock() {
@@ -1457,5 +1545,104 @@
     }
     announce('Returned to the sign-in screen.');
   }
+
+  /* ------------------------------------------------------------------------
+     Popovers
+     ------------------------------------------------------------------------ */
+  function setPopover(name) {
+    Object.entries(POPOVERS).forEach(([key, { btn, pop }]) => {
+      const open = key === name;
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    openPopoverName = name;
+  }
+
+  function closePopovers() {
+    if (openPopoverName) setPopover(null);
+  }
+
+  function focusFirstIn(pop) {
+    window.requestAnimationFrame(() => {
+      const target = pop.querySelector('button:not([disabled]):not([hidden]), input:not([disabled]), [href]');
+      if (target) {
+        target.focus({ preventScroll: true });
+      } else {
+        pop.tabIndex = -1;
+        pop.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  function menuItems() {
+    return [...el.powerPop.querySelectorAll('.menu-item')].filter((item) => !item.hidden);
+  }
+
+  function togglePopover(name, event) {
+    if (openPopoverName === name) {
+      setPopover(null);
+      return;
+    }
+    setPopover(name);
+    const pop = POPOVERS[name].pop;
+
+    if (name === 'power') {
+      window.requestAnimationFrame(() => {
+        const items = menuItems();
+        if (items.length) items[0].focus({ preventScroll: true });
+      });
+    } else if (event && event.detail === 0) {
+      focusFirstIn(pop);
+    }
+  }
+
+  Object.entries(POPOVERS).forEach(([name, { btn }]) => {
+    btn.addEventListener('click', (event) => togglePopover(name, event));
+  });
+
+  el.powerBtn.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    if (openPopoverName !== 'power') setPopover('power');
+    const items = menuItems();
+    if (!items.length) return;
+    (event.key === 'ArrowDown' ? items[0] : items[items.length - 1]).focus({ preventScroll: true });
+  });
+
+  el.powerPop.addEventListener('keydown', (event) => {
+    const items = menuItems();
+    const index = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const next = event.key === 'ArrowDown'
+        ? (index + 1 + items.length) % items.length
+        : (index - 1 + items.length) % items.length;
+      items[next].focus({ preventScroll: true });
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0].focus({ preventScroll: true });
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1].focus({ preventScroll: true });
+    }
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (openPopoverName && !event.target.closest('#tools')) closePopovers();
+  }, true);
+
+  el.layoutList.addEventListener('click', (event) => {
+    const item = event.target.closest('.layout-item');
+    if (!item) return;
+    const next = getLayout(item.dataset.layout);
+    if (!next) return;
+    const changed = next.code !== state.layoutCode;
+    state.layoutCode = next.code;
+    if (runtime.live) backendSetLayout(next);
+    renderLayout();
+    closePopovers();
+    el.layoutBtn.focus({ preventScroll: true });
+    if (changed) announce(`Keyboard layout set to ${next.label}.`);
+  });
 
 })();
