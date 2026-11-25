@@ -687,6 +687,201 @@
     el.authMessage.hidden = false;
   }
 
+  function handleLiveAuthComplete() {
+    if (!runtime.live) return;
+    if (liveAuth.phase === 'idle') return; // e.g. completion caused by cancel_authentication()
+
+    const authenticated = Boolean(runtime.lightdm && runtime.lightdm.is_authenticated);
+    if (authenticated) {
+      const auth = liveAuth;
+      liveAuth = { phase: 'idle', secret: null, user: null, displayName: '', generation: liveAuth.generation + 1 };
+      setSubmitting(false);
+      clearErrors();
+      showSession({
+        user: auth.user,
+        displayName: auth.displayName || (auth.user && auth.user.name) || 'User',
+        passwordless: Boolean(auth.guest),
+      });
+      return;
+    }
+
+    liveAuth.phase = 'idle';
+    liveAuth.secret = null;
+    resetLivePromptUi();
+    resetPasswordReveal();
+    el.passwordInput.value = '';
+    clearAuthMessage();
+    setSubmitting(false);
+    setFieldError('password', 'Incorrect password. Try again.');
+    el.passwordInput.focus({ preventScroll: true });
+    announce('Authentication failed. Try again.');
+  }
+
+  function installLightdmCallbacks() {
+    // Classic lightdm-webkit2-greeter calls these globals directly.
+    window.show_prompt = handleShowPrompt;
+    window.show_message = handleShowMessage;
+    window.authentication_complete = handleLiveAuthComplete;
+    window.autologin_timer_expired = function () {};
+
+    // web-greeter / nody-greeter expose Qt-style signals with .connect().
+    const ldm = runtime.lightdm;
+    if (!ldm) return;
+    const connect = (signal, handler) => {
+      try {
+        if (signal && typeof signal.connect === 'function') signal.connect(handler);
+      } catch (error) {
+        console.warn('Lumen: could not connect LightDM signal', error);
+      }
+    };
+    connect(ldm.show_prompt, (text, type) => handleShowPrompt(text, type));
+    connect(ldm.show_message, (text, type) => handleShowMessage(text, type));
+    connect(ldm.authentication_complete, () => handleLiveAuthComplete());
+    connect(ldm.autologin_timer_expired, () => {});
+  }
+
+  function handleLiveSubmit() {
+    clearAuthMessage();
+
+    // Responding to an additional PAM prompt (OTP, token, password change…).
+    if (liveAuth.phase === 'extra') {
+      clearErrors();
+      const value = el.passwordInput.value;
+      el.passwordInput.value = '';
+      resetPasswordReveal();
+      setSubmitting(true);
+      liveAuth.phase = 'authenticating';
+      try {
+        runtime.lightdm.respond(value);
+      } catch (error) {
+        console.error('Lumen: respond failed', error);
+        failLiveAuth('Authentication failed. Try again.');
+      }
+      return;
+    }
+
+    let user = null;
+    let displayName = '';
+    let username = '';
+
+    if (state.mode === 'other') {
+      username = el.usernameInput.value;
+      displayName = username;
+    } else {
+      user = getCurrentUser();
+      if (!user) {
+        setMode('other');
+        return;
+      }
+      username = user.username || user.id;
+      displayName = user.name;
+    }
+
+    const guest = Boolean(user && user.guest);
+    const passwordless = guest || Boolean(user && user.passwordless);
+
+
+    clearErrors();
+    const secret = passwordless ? '' : el.passwordInput.value;
+    el.passwordInput.value = '';
+    resetPasswordReveal();
+    liveAuth = {
+      phase: 'starting',
+      secret,
+      user,
+      displayName,
+      guest,
+      generation: liveAuth.generation + 1,
+    };
+    setSubmitting(true);
+
+    try {
+      if (guest) runtime.lightdm.authenticate_as_guest();
+      else runtime.lightdm.authenticate(username);
+    } catch (error) {
+      console.error('Lumen: authenticate failed', error);
+      failLiveAuth('Could not start authentication. Try again.');
+    }
+  }
+
+  /* ---------- Live top-bar data: battery + host hooks ---------- */
+  function readBatteryData() {
+    const host = window.lumenHost;
+    if (host && host.battery && typeof host.battery === 'object') {
+      return host.battery;
+    }
+    const ldm = runtime.lightdm;
+    if (ldm && ldm.battery_data && typeof ldm.battery_data === 'object') {
+      const data = ldm.battery_data;
+      if (data.level !== undefined || data.percent !== undefined) {
+        return {
+          percent: data.level !== undefined ? data.level : data.percent,
+          state: data.status || (data.ac_status ? 'Charging' : 'Discharging'),
+          timeLeft: data.time || '',
+          mode: data.mode || '',
+          health: data.health || (data.capacity ? `${data.capacity}%` : ''),
+        };
+      }
+    }
+    return null;
+  }
+
+  function applyLiveBattery(data) {
+    const percent = Math.max(0, Math.min(100, Math.round(Number(data.percent) || 0)));
+    const stateText = String(data.state || 'Battery');
+    const timeLeft = String(data.timeLeft || '');
+    const mode = String(data.mode || '');
+    const health = String(data.health || '');
+
+    el.batteryChipLabel.textContent = `${percent}%`;
+    el.batteryBtn.setAttribute('aria-label', `Battery, ${percent} percent`);
+    el.batteryPopSub.textContent = mode ? `${stateText} · ${mode}` : stateText;
+    el.batteryBigNum.textContent = `${percent}%`;
+    el.batteryBigTime.textContent = timeLeft;
+    el.batteryMeter.setAttribute('aria-valuenow', String(percent));
+    el.batteryMeterFill.style.width = `${percent}%`;
+    el.batteryMode.textContent = mode || '—';
+    el.batteryHealth.textContent = health || '—';
+  }
+
+  function applyRuntimeUi() {
+    const live = runtime.live;
+    document.body.classList.toggle('lumen-live', live);
+    el.footer.hidden = live;
+    el.menuHost.textContent = runtime.hostname || 'localhost';
+
+    // Power menu items follow LightDM's can_* capabilities.
+    const powerButtons = {
+      restart: el.powerPop.querySelector('[data-power="restart"]'),
+      shutdown: el.powerPop.querySelector('[data-power="shutdown"]'),
+      suspend: el.powerPop.querySelector('[data-power="suspend"]'),
+      hibernate: el.hibernateItem,
+    };
+    if (live) {
+      Object.entries(powerButtons).forEach(([action, button]) => {
+        if (button) button.hidden = !runtime.caps[action];
+      });
+    } else {
+      powerButtons.hibernate.hidden = true;
+    }
+
+    // Keyboard layout pill: hidden when LightDM has no layouts (or we are live without any).
+    el.layoutBtn.hidden = live && LAYOUTS.length === 0;
+
+    // Battery: demo mock stays in demo mode; live mode only appears with real data.
+    if (live) {
+      const battery = readBatteryData();
+      if (!battery) {
+        el.batteryBtn.hidden = true;
+        el.toolsDivider.hidden = true;
+      } else {
+        applyLiveBattery(battery);
+      }
+    }
+
+    if (live && !runtime.allowManualLogin) el.otherUserCard.hidden = true;
+  }
+
   /* ------------------------------------------------------------------------
      Clock
      ------------------------------------------------------------------------ */
@@ -1176,7 +1371,9 @@
     el.sessionTitle.textContent = `Welcome back, ${displayName}.`;
     el.sessionBody.textContent = passwordless
       ? `Starting a temporary guest session on ${sessionPhrase}…`
-      : `Unlocking your keyring and starting ${sessionPhrase}…`;
+      : runtime.live
+        ? `Starting ${sessionPhrase}…`
+        : `Unlocking your keyring and starting ${sessionPhrase}…`;
     el.sessionCore.classList.remove('is-ready');
     el.sessionLoader.hidden = false;
     el.sessionReturn.hidden = true;
@@ -1186,6 +1383,19 @@
     syncBodyLock();
     el.sessionScreen.focus({ preventScroll: true });
     announce(`Signing in as ${displayName} with ${session.meta}.`);
+
+    if (runtime.live) {
+      // Give the browser one frame to paint the handoff, then let LightDM start the session.
+      sessionTimers.push(window.setTimeout(() => {
+        const started = backendStartSession(session);
+        if (started === false) {
+          returnToGreeter({ focus: false });
+          const target = isPasswordless() ? el.submitBtn : (state.mode === 'other' ? el.usernameInput : el.passwordInput);
+          showInfo('Could not start session', `LightDM could not start ${session.full}. Try choosing another desktop or sign in again.`, target);
+        }
+      }, 360));
+      return;
+    }
 
     // Demo only: the live path (beginLiveSession) starts LightDM directly with no dark overlay.
     sessionTimers.push(window.setTimeout(() => {
