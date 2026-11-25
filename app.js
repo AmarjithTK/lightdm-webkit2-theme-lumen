@@ -559,6 +559,134 @@
     });
   }
 
+  /* ---------- Live backend primitives ---------- */
+  function backendStartSession(session) {
+    const ldm = runtime.lightdm;
+    if (!ldm) return false;
+    const fn = ldm.start_session_sync || ldm.start_session;
+    if (typeof fn !== 'function') return false;
+    const key = session && (session.key || session.id);
+    try {
+      return fn.call(ldm, key || null) !== false;
+    } catch (error) {
+      console.error('Lumen: LightDM could not start the session', error);
+      return false;
+    }
+  }
+
+  function backendPower(action) {
+    const ldm = runtime.lightdm;
+    if (!ldm || typeof ldm[action] !== 'function') return false;
+    try {
+      return ldm[action]() !== false;
+    } catch (error) {
+      console.error(`Lumen: LightDM ${action} failed`, error);
+      return false;
+    }
+  }
+
+  function backendSetLayout(layout) {
+    const ldm = runtime.lightdm;
+    if (!ldm || !layout) return;
+    try {
+      const current = ldm.layout;
+      if (current && typeof current === 'object') {
+        const raw = layout.raw || {};
+        ldm.layout = {
+          name: raw.name || layout.code,
+          description: raw.description || layout.label,
+          short_description: raw.short_description || layout.code,
+        };
+      } else {
+        ldm.layout = layout.code;
+      }
+    } catch (error) {
+      console.warn('Lumen: could not change the keyboard layout', error);
+    }
+  }
+
+  function cancelLiveAuthentication() {
+    if (!runtime.live) return;
+    const wasActive = liveAuth.phase !== 'idle';
+    liveAuth = { phase: 'idle', secret: null, user: null, displayName: '', generation: liveAuth.generation + 1 };
+    try {
+      if (wasActive && runtime.lightdm && typeof runtime.lightdm.cancel_authentication === 'function') {
+        runtime.lightdm.cancel_authentication();
+      }
+    } catch (error) {
+      console.warn('Lumen: cancel_authentication failed', error);
+    }
+  }
+
+  function resetLivePromptUi() {
+    el.passwordLabel.textContent = 'Password';
+    el.passwordInput.placeholder = 'Enter your password';
+    el.passwordInput.removeAttribute('aria-label');
+    el.revealBtn.hidden = false;
+  }
+
+  function clearAuthMessage() {
+    el.authMessage.hidden = true;
+    el.authMessage.textContent = '';
+    el.authMessage.classList.remove('is-error');
+  }
+
+  function failLiveAuth(message) {
+    liveAuth.phase = 'idle';
+    liveAuth.secret = null;
+    setSubmitting(false);
+    resetLivePromptUi();
+    resetPasswordReveal();
+    el.passwordInput.value = '';
+    setFieldError('password', message || 'Authentication failed. Try again.');
+    el.passwordInput.focus({ preventScroll: true });
+  }
+
+  function handleShowPrompt(text, type) {
+    if (!runtime.live) return;
+    const prompt = String(text == null ? '' : text).trim() || 'Password:';
+
+    if (liveAuth.phase === 'starting') {
+      // First PAM prompt after authenticate(): answer automatically with the typed password.
+      liveAuth.phase = 'authenticating';
+      const secret = liveAuth.secret == null ? '' : liveAuth.secret;
+      liveAuth.secret = null;
+      try {
+        runtime.lightdm.respond(secret);
+      } catch (error) {
+        console.error('Lumen: respond failed', error);
+        failLiveAuth('Authentication failed. Try again.');
+      }
+      return;
+    }
+
+    if (liveAuth.phase === 'authenticating' || liveAuth.phase === 'extra') {
+      // A second/additional PAM prompt (OTP, token, password change…). Ask the user and respond on next submit.
+      liveAuth.phase = 'extra';
+      const label = prompt.replace(/[:：]\s*$/, '') || 'Response';
+      el.passwordLabel.textContent = label;
+      el.passwordInput.placeholder = `Enter ${label.toLowerCase()}`;
+      el.passwordInput.setAttribute('aria-label', label);
+      el.passwordInput.value = '';
+      clearErrors();
+      setSubmitting(false);
+      el.submitBtn.disabled = false;
+      el.submitLabel.textContent = 'Continue';
+      el.passwordInput.focus({ preventScroll: true });
+      announce(`${label}. Enter your response.`);
+    }
+  }
+
+  function handleShowMessage(text, type) {
+    if (!runtime.live) return;
+    const message = String(text == null ? '' : text).trim();
+    if (!message) return;
+    const kind = String(type == null ? '' : type).toLowerCase();
+    el.authMessage.textContent = message;
+    el.authMessage.classList.toggle('is-error', kind === 'error' || kind === 'warning');
+    el.authMessage.hidden = false;
+  }
+
   /* ------------------------------------------------------------------------
      Clock
      ------------------------------------------------------------------------ */
