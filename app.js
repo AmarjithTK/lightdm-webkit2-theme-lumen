@@ -1887,4 +1887,248 @@
 
   el.ttyExit.addEventListener('click', closeTty);
 
+  /* ------------------------------------------------------------------------
+     Event wiring: accounts, desktops, form
+     ------------------------------------------------------------------------ */
+  el.userGrid.addEventListener('click', (event) => {
+    const pin = event.target.closest('.user-pin-btn');
+    if (pin) {
+      toggleUserPin(pin.dataset.userPin);
+      return;
+    }
+    const card = event.target.closest('.user-card');
+    if (!card) return;
+    selectUser(card.dataset.user);
+    // Pointer selection flows straight into typing a password (or straight to the CTA for passwordless accounts);
+    // keyboard selection keeps focus on the card.
+    if (event.detail > 0) {
+      (isPasswordless() ? el.submitBtn : el.passwordInput).focus({ preventScroll: true });
+    }
+  });
+
+  el.userGrid.addEventListener('keydown', (event) => {
+    if (event.target.closest('.user-pin-btn')) return;
+    handleRadioKeys(event, (id) => selectUser(id));
+  });
+
+  el.accountsMoreBtn.addEventListener('click', toggleAccountsExpanded);
+  el.otherUserCard.addEventListener('click', () => setMode('other'));
+  el.otherUserBtn.addEventListener('click', () => setMode('accounts'));
+
+  el.sessionGrid.addEventListener('click', (event) => {
+    const pin = event.target.closest('.pin-btn');
+    if (pin) {
+      togglePin(pin.dataset.pin);
+      return;
+    }
+    const tile = event.target.closest('.session-select');
+    if (!tile) return;
+    selectSession(tile.dataset.session);
+  });
+
+  el.sessionGrid.addEventListener('keydown', (event) => {
+    if (event.target.closest('.pin-btn')) return;
+    handleRadioKeys(event, (id) => selectSession(id));
+  });
+
+  el.desktopMoreBtn.addEventListener('click', toggleDesktopExpanded);
+
+  el.loginForm.addEventListener('submit', handleSubmit);
+
+  el.passwordInput.addEventListener('input', () => {
+    if (!el.passwordError.hidden) clearFieldError('password');
+  });
+
+  el.usernameInput.addEventListener('input', () => {
+    if (!el.usernameError.hidden) clearFieldError('username');
+  });
+
+  function updateCapsHint(event) {
+    if (typeof event.getModifierState !== 'function') return;
+    el.capsHint.hidden = !event.getModifierState('CapsLock');
+  }
+
+  el.passwordInput.addEventListener('keydown', updateCapsHint);
+  el.passwordInput.addEventListener('keyup', updateCapsHint);
+  el.passwordInput.addEventListener('blur', () => { el.capsHint.hidden = true; });
+
+  el.revealBtn.addEventListener('click', () => {
+    state.passwordVisible = !state.passwordVisible;
+    el.passwordInput.type = state.passwordVisible ? 'text' : 'password';
+    el.revealBtn.setAttribute('aria-pressed', String(state.passwordVisible));
+    el.revealBtn.setAttribute('aria-label', state.passwordVisible ? 'Hide password' : 'Show password');
+    el.revealIcon.setAttribute('href', state.passwordVisible ? '#i-eye-off' : '#i-eye');
+    el.passwordInput.focus({ preventScroll: true });
+  });
+
+  el.sessionReturn.addEventListener('click', () => returnToGreeter());
+
+  // Keep Tab inside full-screen surfaces that have no native modal dialog.
+  function trapTabWithin(event, container) {
+    if (event.key !== 'Tab') return;
+    const focusables = [...container.querySelectorAll('button:not([disabled]):not([hidden]), input:not([disabled])')]
+      .filter((node) => node.offsetParent !== null);
+    if (!focusables.length) {
+      event.preventDefault();
+      container.focus({ preventScroll: true });
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const inside = container.contains(document.activeElement);
+    if (event.shiftKey && (!inside || document.activeElement === first)) {
+      event.preventDefault();
+      last.focus({ preventScroll: true });
+    } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  }
+
+  el.sessionScreen.addEventListener('keydown', (event) => trapTabWithin(event, el.sessionScreen));
+  el.powerScreen.addEventListener('keydown', (event) => trapTabWithin(event, el.powerScreen));
+
+  /* ------------------------------------------------------------------------
+     Global keyboard shortcuts
+     ------------------------------------------------------------------------ */
+  document.addEventListener('keydown', (event) => {
+    const isF1 = event.key === 'F1' || event.code === 'F1';
+    const isF2 = event.key === 'F2' || event.code === 'F2';
+
+    // TTY grabs keys while it is the active surface.
+    if (!el.ttyScreen.hidden) {
+      if ((event.ctrlKey && event.altKey && isF1) || event.key === 'Escape') {
+        event.preventDefault();
+        closeTty();
+      }
+      return;
+    }
+
+    // Full-screen power / suspend state.
+    if (!el.powerScreen.hidden) {
+      if (canWakePower()) {
+        event.preventDefault();
+        wakePower();
+      } else if (event.key === 'Escape' && state.powerSettled) {
+        event.preventDefault();
+        returnToGreeter();
+      }
+      return;
+    }
+
+    // Session handoff screen.
+    if (!el.sessionScreen.hidden) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        returnToGreeter();
+      }
+      return;
+    }
+
+    // Native dialog handles its own Escape.
+    if (el.confirmDialog.open) return;
+
+    // Demo only: Ctrl+Alt+F2 shows the mock TTY. In a live greeter the kernel/X server owns this shortcut.
+    if (!runtime.live && event.ctrlKey && event.altKey && isF2) {
+      event.preventDefault();
+      openTty();
+      return;
+    }
+
+    // Esc closes an open popover and restores focus to its trigger.
+    if (event.key === 'Escape' && openPopoverName) {
+      event.preventDefault();
+      const trigger = POPOVERS[openPopoverName].btn;
+      closePopovers();
+      trigger.focus({ preventScroll: true });
+    }
+  });
+
+  /* ------------------------------------------------------------------------
+     Boot
+     ------------------------------------------------------------------------ */
+  function finishBoot() {
+    renderLayout();
+
+    if (state.mode === 'other') {
+      // e.g. greeter-hide-users=true with no guest account: go straight to manual login.
+      setMode('other', { moveFocus: false });
+      window.requestAnimationFrame(() => el.usernameInput.focus({ preventScroll: true }));
+    } else {
+      renderUsers();
+      renderSessions();
+      syncSelection();
+    }
+
+    updateClock();
+    setInterval(updateClock, 15000);
+    window.addEventListener('pageshow', syncBodyLock);
+
+    // Debug / automation hook (used by the test suite; harmless in production).
+    window.__lumen = {
+      get state() { return state; },
+      get runtime() { return runtime; },
+      USERS,
+      SESSIONS,
+      LAYOUTS,
+    };
+  }
+
+  function startWithLightdm(lightdm) {
+    normalizeLiveGreeter(lightdm);
+    state = buildInitialState();
+    applyRuntimeUi();
+    installLightdmCallbacks();
+    finishBoot();
+  }
+
+  function startDemo() {
+    setupDemoRuntime();
+    state = buildInitialState();
+    applyRuntimeUi();
+    finishBoot();
+  }
+
+  function bootGreeter() {
+    if (window.lightdm) {
+      startWithLightdm(window.lightdm);
+      return;
+    }
+
+    const classicPending = typeof window.__LightDMGreeter !== 'undefined' || typeof window.__GreeterConfig !== 'undefined';
+    const webGreeterPending = typeof window.qt !== 'undefined' && window.qt && window.qt.webChannelTransport;
+    if (!classicPending && !webGreeterPending) {
+      startDemo();
+      return;
+    }
+
+    // Classic lightdm-webkit2-greeter injects window.lightdm on a 0ms timer (Greeter.js).
+    // web-greeter / nody-greeter emits the GreeterReady window event once QWebChannel is wired.
+    let settled = false;
+    const cleanup = () => {
+      clearInterval(poll);
+      window.removeEventListener('GreeterReady', onReady);
+    };
+    const finish = () => {
+      if (settled || !window.lightdm) return;
+      settled = true;
+      cleanup();
+      startWithLightdm(window.lightdm);
+    };
+    const onReady = () => finish();
+    const poll = setInterval(finish, 25);
+    window.addEventListener('GreeterReady', onReady);
+    setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (window.lightdm) startWithLightdm(window.lightdm);
+      else startDemo();
+    }, 2500);
+    finish();
+  }
+
+  // Define LightDM's required global callbacks immediately (classic greeter checks for them at 10s).
+  installLightdmCallbacks();
+  bootGreeter();
 })();
