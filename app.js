@@ -1645,4 +1645,246 @@
     if (changed) announce(`Keyboard layout set to ${next.label}.`);
   });
 
+  /* ------------------------------------------------------------------------
+     Power flow
+     ------------------------------------------------------------------------ */
+  function openConfirm(action) {
+    const copy = POWER_COPY[action];
+    if (!copy) return;
+
+    closePopovers();
+    state.pendingPower = action;
+    el.confirmIcon.setAttribute('href', copy.icon);
+    el.confirmTitle.textContent = copy.title;
+    el.confirmBody.textContent = copy.body;
+    el.confirmAction.textContent = copy.confirm;
+    el.confirmAction.dataset.tone = copy.tone;
+    el.confirmDialog.returnValue = '';
+
+    if (typeof el.confirmDialog.showModal === 'function') el.confirmDialog.showModal();
+    else el.confirmDialog.setAttribute('open', '');
+    syncBodyLock();
+  }
+
+  el.confirmDialog.addEventListener('close', () => {
+    const action = el.confirmDialog.returnValue === 'confirm' ? state.pendingPower : null;
+    state.pendingPower = null;
+    syncBodyLock();
+    if (action) startPower(action);
+    else if (el.ttyScreen.hidden && el.sessionScreen.hidden && el.powerScreen.hidden) {
+      el.powerBtn.focus({ preventScroll: true });
+    }
+  });
+
+  el.confirmDialog.addEventListener('click', (event) => {
+    if (event.target === el.confirmDialog) el.confirmDialog.close('cancel');
+  });
+
+  function startPower(action) {
+    const copy = POWER_COPY[action];
+    if (!copy) return;
+
+    clearPowerTimers();
+    state.powerAction = action;
+    state.powerSettled = false;
+    el.powerScreen.dataset.action = action;
+    el.powerScreenIcon.setAttribute('href', copy.icon);
+    el.powerTitle.textContent = copy.busyTitle;
+    el.powerText.textContent = copy.busyText;
+    el.powerRing.classList.remove('is-still');
+    el.powerReturn.hidden = true;
+    el.powerReturn.textContent = 'Return to greeter';
+    el.powerScreen.classList.remove('is-leaving');
+    el.powerScreen.hidden = false;
+    syncBodyLock();
+    el.powerScreen.focus({ preventScroll: true });
+    announce(copy.busyTitle);
+
+    if (runtime.live) {
+      // Real LightDM call. On success shutdown/restart hand over to the daemon; suspend/hibernate wake on input.
+      const ok = backendPower(action);
+      if (!ok) {
+        el.powerScreen.hidden = true;
+        state.powerAction = null;
+        state.powerSettled = false;
+        syncBodyLock();
+        const verb = action === 'shutdown' ? 'shut down' : action === 'restart' ? 'restart' : action;
+        showInfo('Action unavailable', `LightDM could not ${verb} this computer. Check your polkit rules or permissions, then try again.`, el.powerBtn);
+        return;
+      }
+      if (action === 'suspend' || action === 'hibernate') {
+        powerTimers.push(window.setTimeout(() => {
+          state.powerSettled = true;
+          el.powerRing.classList.add('is-still');
+        }, 380));
+      }
+      return;
+    }
+
+    if (action === 'shutdown') {
+      powerTimers.push(window.setTimeout(() => {
+        el.powerTitle.textContent = 'Powered off';
+        el.powerText.textContent = 'It is now safe to turn off your computer.';
+        el.powerRing.classList.add('is-still');
+        el.powerReturn.hidden = false;
+        state.powerSettled = true;
+        el.powerReturn.focus({ preventScroll: true });
+        announce('Powered off. It is now safe to turn off your computer.');
+      }, 2300));
+    } else if (action === 'restart') {
+      powerTimers.push(window.setTimeout(() => {
+        el.powerRing.classList.add('is-still');
+        el.powerScreen.classList.add('is-leaving');
+      }, 1900));
+      powerTimers.push(window.setTimeout(() => {
+        returnToGreeter();
+      }, 2300));
+    } else if (action === 'suspend') {
+      powerTimers.push(window.setTimeout(() => {
+        state.powerSettled = true;
+        el.powerRing.classList.add('is-still');
+      }, 380));
+    }
+  }
+
+  function canWakePower() {
+    return (state.powerAction === 'suspend' || state.powerAction === 'hibernate') && state.powerSettled;
+  }
+
+  function wakePower() {
+    if (!canWakePower()) return;
+    state.powerSettled = false;
+    el.powerScreen.classList.add('is-leaving');
+    clearPowerTimers();
+    powerTimers.push(window.setTimeout(() => returnToGreeter(), 330));
+  }
+
+  el.powerPop.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-power]');
+    if (item) openConfirm(item.dataset.power);
+  });
+
+  el.ttyMenuItem.addEventListener('click', () => {
+    closePopovers();
+    if (runtime.live) {
+      const host = window.lumenHost;
+      if (host && typeof host.openTty === 'function') {
+        try {
+          host.openTty(2);
+          return;
+        } catch (error) {
+          console.error('Lumen: host openTty failed', error);
+        }
+      }
+      showInfo(
+        'Open a virtual console',
+        'Press Ctrl+Alt+F2 together on your keyboard to switch to a text console (TTY). Press Ctrl+Alt+F1 to return to this greeter.',
+        el.powerBtn,
+      );
+      return;
+    }
+    openTty();
+  });
+
+  el.powerScreen.addEventListener('pointerdown', () => {
+    if (canWakePower()) wakePower();
+  });
+
+  el.powerReturn.addEventListener('click', () => returnToGreeter());
+
+  /* ------------------------------------------------------------------------
+     TTY
+     ------------------------------------------------------------------------ */
+  function appendTtyLine(text) {
+    el.ttyLog.textContent += `${text}\n`;
+  }
+
+  function openTty() {
+    if (!el.ttyScreen.hidden) return;
+    closePopovers();
+    clearTtyTimer();
+    ttyState.step = 'login';
+    ttyState.login = '';
+    el.ttyLog.textContent = TTY_BANNER;
+    el.ttyPrompt.textContent = 'lumen-greeter login:';
+    el.ttyInput.type = 'text';
+    el.ttyInput.value = '';
+    el.ttyInput.disabled = false;
+    el.ttyScreen.hidden = false;
+    syncBodyLock();
+    window.requestAnimationFrame(() => el.ttyInput.focus({ preventScroll: true }));
+    announce('Terminal tty2.');
+  }
+
+  function closeTty() {
+    if (el.ttyScreen.hidden) return;
+    clearTtyTimer();
+    el.ttyScreen.hidden = true;
+    syncBodyLock();
+    if (el.powerScreen.hidden && el.sessionScreen.hidden && !el.confirmDialog.open) {
+      el.powerBtn.focus({ preventScroll: true });
+    }
+    announce('Returned to the greeter.');
+  }
+
+  el.ttyForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (el.ttyInput.disabled) return;
+
+    if (ttyState.step === 'login') {
+      const name = el.ttyInput.value.trim();
+      if (!name) {
+        el.ttyInput.value = '';
+        return;
+      }
+      ttyState.login = name;
+      appendTtyLine(`lumen-greeter login: ${name}`);
+      ttyState.step = 'password';
+      el.ttyPrompt.textContent = 'Password:';
+      el.ttyInput.type = 'password';
+      el.ttyInput.value = '';
+      el.ttyInput.focus({ preventScroll: true });
+      return;
+    }
+
+    appendTtyLine('Password:');
+    el.ttyInput.value = '';
+    el.ttyInput.disabled = true;
+    ttyState.step = 'login';
+    ttyState.login = '';
+    clearTtyTimer();
+    ttyTimer = window.setTimeout(() => {
+      appendTtyLine('Login incorrect');
+      el.ttyPrompt.textContent = 'lumen-greeter login:';
+      el.ttyInput.type = 'text';
+      el.ttyInput.disabled = false;
+      el.ttyInput.focus({ preventScroll: true });
+    }, 420);
+  });
+
+  el.ttyScreen.addEventListener('click', (event) => {
+    if (event.target.closest('#ttyExit')) return;
+    el.ttyInput.focus({ preventScroll: true });
+  });
+
+  el.ttyScreen.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusables = [...el.ttyScreen.querySelectorAll('input:not([disabled]), button:not([disabled])')];
+    if (!focusables.length) return;
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const inside = el.ttyScreen.contains(document.activeElement);
+
+    if (event.shiftKey && (!inside || document.activeElement === first)) {
+      event.preventDefault();
+      last.focus({ preventScroll: true });
+    } else if (!event.shiftKey && (!inside || document.activeElement === last)) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
+    }
+  });
+
+  el.ttyExit.addEventListener('click', closeTty);
+
 })();
