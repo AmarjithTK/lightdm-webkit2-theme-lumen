@@ -1,0 +1,6 @@
+[theme]
+name=Lumen
+description=Centered daylight greeter with pinnable accounts, pinned favorite desktops and expandable lists
+engine=lightdm-webkit2-greeter
+url=index.html
+session=gnome
