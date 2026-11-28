@@ -8,7 +8,9 @@
     "dev": "vite --host 127.0.0.1 --port 4173",
     "build": "node scripts/build-theme.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4174",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "test:live": "node test-live.mjs",
+    "test:all": "node test.mjs && node test-live.mjs"
   },
   "devDependencies": {
     "playwright": "^1.58.2",
