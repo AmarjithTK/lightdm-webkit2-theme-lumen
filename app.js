@@ -745,6 +745,11 @@
 
     // Responding to an additional PAM prompt (OTP, token, password change…).
     if (liveAuth.phase === 'extra') {
+      if (!el.passwordInput.value) {
+        setFieldError('password', 'Enter your response to continue.');
+        el.passwordInput.focus();
+        return;
+      }
       clearErrors();
       const value = el.passwordInput.value;
       el.passwordInput.value = '';
@@ -765,7 +770,12 @@
     let username = '';
 
     if (state.mode === 'other') {
-      username = el.usernameInput.value;
+      username = el.usernameInput.value.trim();
+      if (!username) {
+        setFieldError('username', 'Enter your username to continue.');
+        el.usernameInput.focus();
+        return;
+      }
       displayName = username;
     } else {
       user = getCurrentUser();
@@ -780,6 +790,11 @@
     const guest = Boolean(user && user.guest);
     const passwordless = guest || Boolean(user && user.passwordless);
 
+    if (!passwordless && !el.passwordInput.value) {
+      setFieldError('password', 'Enter your password to continue.');
+      el.passwordInput.focus();
+      return;
+    }
 
     clearErrors();
     const secret = passwordless ? '' : el.passwordInput.value;
@@ -1433,9 +1448,29 @@
 
     clearErrors();
 
-    const user = state.mode === 'other' ? null : getCurrentUser();
-    const displayName = state.mode === 'other' ? el.usernameInput.value : user.name;
+    let displayName;
+    let user = null;
+
+    if (state.mode === 'other') {
+      const username = el.usernameInput.value.trim();
+      if (!username) {
+        setFieldError('username', 'Enter your username to continue.');
+        el.usernameInput.focus();
+        return;
+      }
+      displayName = username;
+    } else {
+      user = getCurrentUser();
+      displayName = user.name;
+    }
+
+    // Guest sessions authenticate without a password; other accounts need one.
     const passwordless = state.mode === 'accounts' && Boolean(user && user.passwordless);
+    if (!passwordless && !el.passwordInput.value) {
+      setFieldError('password', 'Enter your password to continue.');
+      el.passwordInput.focus();
+      return;
+    }
 
     setSubmitting(true);
     window.clearTimeout(signInTimer);
