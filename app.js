@@ -49,6 +49,7 @@
   const ACCOUNT_COLLAPSED_SLOTS = 5;
   const PIN_STORAGE_KEY = 'lumen.pinnedSessions.v1';
   const USER_PIN_STORAGE_KEY = 'lumen.pinnedUsers.v1';
+  const LAST_SELECTION_STORAGE_KEY = 'lumen.lastSelection.v1';
   const GUEST_ID = '__guest__';
 
   /* Active data. Demo values are replaced by normalizeLiveGreeter() when window.lightdm exists. */
@@ -260,6 +261,33 @@
     }
   }
 
+  function loadLastSelection() {
+    try {
+      const raw = window.localStorage.getItem(LAST_SELECTION_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object'
+        && typeof parsed.userId === 'string' && typeof parsed.sessionId === 'string') {
+        return { userId: parsed.userId, sessionId: parsed.sessionId };
+      }
+    } catch {
+      /* Storage may be unavailable in locked-down WebKit profiles. */
+    }
+    return null;
+  }
+
+  function rememberLastSelection() {
+    if (!runtime.live || !state) return;
+    try {
+      window.localStorage.setItem(LAST_SELECTION_STORAGE_KEY, JSON.stringify({
+        userId: state.userId || '',
+        sessionId: state.sessionId || '',
+      }));
+    } catch {
+      /* Non-fatal: LightDM hints and AccountsService still provide fallbacks. */
+    }
+  }
+
   let state;
 
   const ttyState = { step: 'login', login: '' };
@@ -466,6 +494,7 @@
     const live = runtime.live;
     const validUserIds = USERS.map((user) => user.id);
     const validSessionIds = SESSIONS.map((session) => session.id);
+    const lastSelection = live ? loadLastSelection() : null;
 
     const configUsers = uniqueList([...toList(config.favoriteUsers), ...toList(readClassicConfig('favorite_users'))])
       .filter((id) => validUserIds.includes(id));
@@ -493,25 +522,43 @@
     });
 
     let userId = '';
+    let sessionId = defaultSessionId;
 
     if (live && runtime.lightdm) {
       const ldm = runtime.lightdm;
-      const guestSelected = (ldm.select_guest_hint === true || ldm.select_guest === true)
-        && USERS.some((user) => user.id === GUEST_ID);
-      if (guestSelected) {
-        userId = GUEST_ID;
+      // The last account + desktop chosen in this greeter win over LightDM hints,
+      // as long as both still exist on the system.
+      const rememberedUser = lastSelection && validUserIds.includes(lastSelection.userId)
+        ? lastSelection.userId : null;
+
+      if (rememberedUser) {
+        userId = rememberedUser;
       } else {
-        const wanted = String(ldm.select_user_hint || ldm.select_user || '');
-        const match = USERS.find((user) => user.id === wanted && !user.guest)
-          || USERS.find((user) => !user.guest)
-          || USERS[0];
-        userId = match ? match.id : '';
+        const guestSelected = (ldm.select_guest_hint === true || ldm.select_guest === true)
+          && USERS.some((user) => user.id === GUEST_ID);
+        if (guestSelected) {
+          userId = GUEST_ID;
+        } else {
+          const wanted = String(ldm.select_user_hint || ldm.select_user || '');
+          const match = USERS.find((user) => user.id === wanted && !user.guest)
+            || USERS.find((user) => !user.guest)
+            || USERS[0];
+          userId = match ? match.id : '';
+        }
       }
+
+      const rememberedSession = lastSelection
+        && lastSelection.userId === userId
+        && validSessionIds.includes(lastSelection.sessionId)
+        ? lastSelection.sessionId : null;
+      sessionId = rememberedSession || userSessions[userId] || defaultSessionId;
     } else {
       userId = USERS.some((user) => user.id === 'amarjith') ? 'amarjith' : (USERS[0] ? USERS[0].id : '');
+      sessionId = userSessions[userId] || defaultSessionId;
     }
 
-    const sessionId = userSessions[userId] || defaultSessionId;
+    // Keep the pair consistent within this greeter session too (per-account desktop memory).
+    if (userId) userSessions[userId] = sessionId;
 
     let layoutCode = LAYOUTS[0] ? LAYOUTS[0].code : '';
     if (live && runtime.lightdm) {
@@ -697,6 +744,7 @@
       liveAuth = { phase: 'idle', secret: null, user: null, displayName: '', generation: liveAuth.generation + 1 };
       setSubmitting(false);
       clearErrors();
+      if (auth && auth.user) rememberLastSelection();
       showSession({
         user: auth.user,
         displayName: auth.displayName || (auth.user && auth.user.name) || 'User',
@@ -1358,6 +1406,7 @@
     state.userId = id;
     if (changed) {
       state.sessionId = state.userSessions[id] || getSession().id;
+      if (runtime.live) rememberLastSelection();
       clearPassword();
       renderSessions();
     }
@@ -1372,7 +1421,10 @@
   function selectSession(id) {
     if (state.sessionId === id) return;
     state.sessionId = id;
-    if (state.mode === 'accounts') state.userSessions[state.userId] = id;
+    if (state.mode === 'accounts') {
+      state.userSessions[state.userId] = id;
+      rememberLastSelection();
+    }
     clearErrors();
     syncSelection();
     announce(`Desktop set to ${getSession().meta}.`);
