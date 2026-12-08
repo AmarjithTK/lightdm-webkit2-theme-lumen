@@ -367,6 +367,10 @@ const bobImage = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
   check('classic: live handoff body names the chosen session and loader stays up', (await text(page, '#sessionBody')).trim() === 'Starting Hyprland on Wayland…' && await page.locator('#sessionLoader').isVisible() && await attr(page, '#sessionChipIcon', 'href') === '#s-hyprland');
   await wait(page, 400);
   check('classic: successful start keeps the handoff overlay visible for LightDM to take over', await page.locator('#sessionScreen').isVisible() && await page.evaluate(() => window.__mock.startCalls.length === 1));
+  check('classic: successful sign-in records Alice + hyprland as the last selection', await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('lumen.lastSelection.v1') || '{}');
+    return saved.userId === 'alice' && saved.sessionId === 'hyprland';
+  }));
   await context.close();
 }
 
@@ -555,6 +559,66 @@ const bobImage = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
   await wait(page, 500);
   check('web-greeter: show_prompt signal is auto-answered and authentication_complete starts session', await page.evaluate(() => window.__mock.startCalls.length === 1 && window.__mock.startCalls[0].user === 'alice' && window.__mock.startCalls[0].session === 'gnome'));
   check('web-greeter: handoff is visible and using the live session summary', await page.locator('#sessionScreen').isVisible() && (await text(page, '#sessionTitle')).trim() === 'Welcome back, Alice Rivera.' && (await text(page, '#sessionBody')).trim() === 'Starting GNOME…');
+  await context.close();
+}
+
+/* ==========================================================================
+   5. Last selection persistence: last account + DE become defaults unless changed
+   ========================================================================== */
+{
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const openInContext = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(String(error)));
+    await page.addInitScript({ content: `(${classicMock.toString()})(${JSON.stringify({ bobImage })});` });
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__lumen && window.__lumen.runtime && window.__lumen.runtime.live === true, null, { timeout: 8000 });
+    await page.evaluate(() => document.fonts.ready);
+    await wait(page, 500);
+    return page;
+  };
+  const storedSelection = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('lumen.lastSelection.v1') || 'null'));
+
+  let p = await openInContext();
+  check('last selection: nothing stored on a fresh profile', await storedSelection(p) === null);
+  check('last selection: first run falls back to select_user_hint and user.session', await attr(p, '.user-card[data-user="alice"]', 'aria-checked') === 'true' && await attr(p, '.session-select[data-session="hyprland"]', 'aria-checked') === 'true');
+
+  await p.click('.user-card[data-user="bob"]');
+  await wait(p, 120);
+  check('last selection: choosing Bob stores Bob + his own session immediately', JSON.stringify(await storedSelection(p)) === JSON.stringify({ userId: 'bob', sessionId: 'gnome-xorg' }));
+  check('last selection: Bob keeps his remembered desktop GNOME on Xorg', (await text(p, '#sessionMeta')).trim() === 'GNOME on Xorg' && await attr(p, '.session-select[data-session="gnome-xorg"]', 'aria-checked') === 'true');
+
+  await p.click('.session-select[data-session="plasma"]');
+  await wait(p, 120);
+  check('last selection: changing DE updates the stored pair to Bob + plasma', JSON.stringify(await storedSelection(p)) === JSON.stringify({ userId: 'bob', sessionId: 'plasma' }) && (await text(p, '#sessionMeta')).trim() === 'Plasma');
+
+  await p.click('#otherUserCard');
+  await p.click('.session-select[data-session="sway"]');
+  await wait(p, 120);
+  check('last selection: Other-user desktop changes do not overwrite the stored account pair', JSON.stringify(await storedSelection(p)) === JSON.stringify({ userId: 'bob', sessionId: 'plasma' }));
+  await p.click('#otherUserBtn');
+  await wait(p, 120);
+  check('last selection: returning to accounts restores Bob + Plasma', await attr(p, '.user-card[data-user="bob"]', 'aria-checked') === 'true' && await attr(p, '.session-select[data-session="plasma"]', 'aria-checked') === 'true');
+  await p.close();
+
+  p = await openInContext();
+  check('last selection: restarted greeter defaults to last account Bob, not select_user_hint Alice', await attr(p, '.user-card[data-user="bob"]', 'aria-checked') === 'true' && await attr(p, '.user-card[data-user="alice"]', 'aria-checked') === 'false' && (await text(p, '#submitLabel')).trim() === 'Sign in as Bob Chen');
+  check('last selection: restarted greeter defaults to last desktop Plasma', await attr(p, '.session-select[data-session="plasma"]', 'aria-checked') === 'true' && (await text(p, '#sessionMeta')).trim() === 'Plasma');
+  await p.close();
+
+  p = await openInContext();
+  await p.evaluate(() => localStorage.setItem('lumen.lastSelection.v1', JSON.stringify({ userId: 'ghost', sessionId: 'nope' })));
+  await p.close();
+  p = await openInContext();
+  check('last selection: removed/invalid stored user falls back to LightDM hints', await attr(p, '.user-card[data-user="alice"]', 'aria-checked') === 'true' && await attr(p, '.session-select[data-session="hyprland"]', 'aria-checked') === 'true');
+  await p.close();
+
+  p = await openInContext();
+  await p.evaluate(() => localStorage.setItem('lumen.lastSelection.v1', JSON.stringify({ userId: 'bob', sessionId: 'removed-session' })));
+  await p.close();
+  p = await openInContext();
+  check('last selection: valid user with removed desktop falls back to that user’s own session', await attr(p, '.user-card[data-user="bob"]', 'aria-checked') === 'true' && await attr(p, '.session-select[data-session="gnome-xorg"]', 'aria-checked') === 'true');
+  await p.close();
   await context.close();
 }
 
