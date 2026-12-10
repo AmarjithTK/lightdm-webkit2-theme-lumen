@@ -363,10 +363,10 @@ const bobImage = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
   await page.click('#submitBtn');
   await wait(page, 500);
   check('classic: extra prompt responds and authenticated session starts with start_session_sync', await page.evaluate(() => window.__mock.startCalls.length === 1 && window.__mock.startCalls[0].user === 'alice' && window.__mock.startCalls[0].session === 'hyprland'));
-  check('classic: live handoff shows real user and session, without demo return button', await page.locator('#sessionScreen').isVisible() && (await text(page, '#sessionTitle')).trim() === 'Welcome back, Alice Rivera.' && await page.locator('#sessionReturn').isHidden() && await page.locator('#sessionNote').isHidden());
-  check('classic: live handoff body names the chosen session and loader stays up', (await text(page, '#sessionBody')).trim() === 'Starting Hyprland on Wayland…' && await page.locator('#sessionLoader').isVisible() && await attr(page, '#sessionChipIcon', 'href') === '#s-hyprland');
+  check('classic: live success skips the dark demo handoff overlay', await page.locator('#sessionScreen').isHidden());
+  check('classic: primary button shows Starting Hyprland… and stays disabled while LightDM takes over', (await text(page, '#submitLabel')).trim() === 'Starting Hyprland…' && await page.evaluate(() => document.getElementById('submitBtn').disabled === true));
   await wait(page, 400);
-  check('classic: successful start keeps the handoff overlay visible for LightDM to take over', await page.locator('#sessionScreen').isVisible() && await page.evaluate(() => window.__mock.startCalls.length === 1));
+  check('classic: successful start does not re-authenticate or flash an overlay', await page.locator('#sessionScreen').isHidden() && await page.evaluate(() => window.__mock.startCalls.length === 1) && (await text(page, '#submitLabel')).trim() === 'Starting Hyprland…');
   check('classic: successful sign-in records Alice + hyprland as the last selection', await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('lumen.lastSelection.v1') || '{}');
     return saved.userId === 'alice' && saved.sessionId === 'hyprland';
@@ -558,7 +558,7 @@ const bobImage = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
   await page.click('#submitBtn');
   await wait(page, 500);
   check('web-greeter: show_prompt signal is auto-answered and authentication_complete starts session', await page.evaluate(() => window.__mock.startCalls.length === 1 && window.__mock.startCalls[0].user === 'alice' && window.__mock.startCalls[0].session === 'gnome'));
-  check('web-greeter: handoff is visible and using the live session summary', await page.locator('#sessionScreen').isVisible() && (await text(page, '#sessionTitle')).trim() === 'Welcome back, Alice Rivera.' && (await text(page, '#sessionBody')).trim() === 'Starting GNOME…');
+  check('web-greeter: live success skips the overlay and shows Starting GNOME… instead', await page.locator('#sessionScreen').isHidden() && (await text(page, '#submitLabel')).trim() === 'Starting GNOME…' && await page.evaluate(() => document.getElementById('submitBtn').disabled === true));
   await context.close();
 }
 
@@ -641,7 +641,7 @@ const bobImage = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' w
   await page.fill('#passwordInput', 'correct');
   await page.tap('#submitBtn');
   await page.waitForFunction(() => window.__mock.startCalls.length === 1, null, { timeout: 4000 });
-  check('live mobile: tap sign-in authenticates and starts the real session', await page.evaluate(() => window.__mock.startCalls[0].session === 'hyprland') && await page.locator('#sessionScreen').isVisible());
+  check('live mobile: tap sign-in authenticates and starts the real session without a flash overlay', await page.evaluate(() => window.__mock.startCalls[0].session === 'hyprland') && await page.locator('#sessionScreen').isHidden() && (await text(page, '#submitLabel')).trim() === 'Starting Hyprland…');
   await context.close();
 }
 

@@ -734,6 +734,33 @@
     el.authMessage.hidden = false;
   }
 
+  function beginLiveSession(auth) {
+    const session = getSession();
+    if (auth && auth.user) rememberLastSelection();
+
+    // No separate full-screen welcome overlay in live mode: it would flash dark for a
+    // moment before the desktop's own splash/compositor appears. Keep the greeter
+    // visible and show progress on the primary button while LightDM takes over.
+    setSubmitting(true);
+    el.submitLabel.textContent = `Starting ${session.label}…`;
+    el.sessionScreen.hidden = true;
+    syncBodyLock();
+    announce(`Starting ${session.meta}.`);
+
+    // Give the browser one frame to paint the button state before start_session blocks.
+    sessionTimers.push(window.setTimeout(() => {
+      const started = backendStartSession(session);
+      if (started === false) {
+        setSubmitting(false);
+        const target = state.mode === 'other'
+          ? el.usernameInput
+          : isPasswordless() ? el.submitBtn : el.passwordInput;
+        showInfo('Could not start session', `LightDM could not start ${session.full}. Try choosing another desktop or sign in again.`, target);
+      }
+      // On success LightDM stops/switches away from the greeter; nothing else to paint.
+    }, 60));
+  }
+
   function handleLiveAuthComplete() {
     if (!runtime.live) return;
     if (liveAuth.phase === 'idle') return; // e.g. completion caused by cancel_authentication()
@@ -742,14 +769,9 @@
     if (authenticated) {
       const auth = liveAuth;
       liveAuth = { phase: 'idle', secret: null, user: null, displayName: '', generation: liveAuth.generation + 1 };
-      setSubmitting(false);
       clearErrors();
-      if (auth && auth.user) rememberLastSelection();
-      showSession({
-        user: auth.user,
-        displayName: auth.displayName || (auth.user && auth.user.name) || 'User',
-        passwordless: Boolean(auth.guest),
-      });
+      clearAuthMessage();
+      beginLiveSession(auth);
       return;
     }
 
@@ -786,6 +808,12 @@
     connect(ldm.show_message, (text, type) => handleShowMessage(text, type));
     connect(ldm.authentication_complete, () => handleLiveAuthComplete());
     connect(ldm.autologin_timer_expired, () => {});
+    // web-greeter emits `reset` when a greeter reused after a session should return to its sign-in state.
+    connect(ldm.reset, () => {
+      window.setTimeout(() => {
+        if (state && state.signingIn) returnToGreeter({ focus: true });
+      }, 80);
+    });
   }
 
   function handleLiveSubmit() {
@@ -1546,9 +1574,7 @@
     el.sessionTitle.textContent = `Welcome back, ${displayName}.`;
     el.sessionBody.textContent = passwordless
       ? `Starting a temporary guest session on ${sessionPhrase}…`
-      : runtime.live
-        ? `Starting ${sessionPhrase}…`
-        : `Unlocking your keyring and starting ${sessionPhrase}…`;
+      : `Unlocking your keyring and starting ${sessionPhrase}…`;
     el.sessionCore.classList.remove('is-ready');
     el.sessionLoader.hidden = false;
     el.sessionReturn.hidden = true;
@@ -1558,19 +1584,6 @@
     syncBodyLock();
     el.sessionScreen.focus({ preventScroll: true });
     announce(`Signing in as ${displayName} with ${session.meta}.`);
-
-    if (runtime.live) {
-      // Give the browser one frame to paint the handoff, then let LightDM start the session.
-      sessionTimers.push(window.setTimeout(() => {
-        const started = backendStartSession(session);
-        if (started === false) {
-          returnToGreeter({ focus: false });
-          const target = isPasswordless() ? el.submitBtn : (state.mode === 'other' ? el.usernameInput : el.passwordInput);
-          showInfo('Could not start session', `LightDM could not start ${session.full}. Try choosing another desktop or sign in again.`, target);
-        }
-      }, 360));
-      return;
-    }
 
     // Demo only: the live path (beginLiveSession) starts LightDM directly with no dark overlay.
     sessionTimers.push(window.setTimeout(() => {
