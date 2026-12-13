@@ -17,7 +17,7 @@ npm run dev        # http://127.0.0.1:4173
 npm run build      # plain LightDM theme in dist/ (fonts inlined, no bundler)
 npm run preview    # serve dist/ at http://127.0.0.1:4174
 npm test           # 155 demo-mode checks (starts Vite if needed)
-npm run test:live  # 72 live-mode checks with mock LightDM APIs
+npm run test:live  # 84 live-mode checks with mock LightDM APIs
 npm run test:all   # both suites
 ```
 
@@ -101,12 +101,13 @@ In live mode:
   2. Calls `authenticate(username)` (or `authenticate_as_guest()`), waits for `show_prompt`, answers the first prompt with the typed password via `respond()`.
   3. Handles additional PAM prompts (OTP, token, password change) by updating the field label and CTA to **Continue**, then responding on the next submit.
   4. `show_message` text appears above the password field; `authentication_complete` with `is_authenticated === false` shows **Incorrect password. Try again.**, clears the field and returns focus.
-  5. On success, shows the handoff screen and calls `start_session_sync(key)` / `start_session(key)` after one painted frame. If LightDM returns `false` or throws, the greeter returns to sign-in and explains the failure in a dialog.
+  5. On success, the greeter stays on screen (no extra dark welcome overlay to flash before the desktop loads): the primary button changes to **Starting <desktop>…** and `start_session_sync(key)` / `start_session(key)` runs after one short paint frame, handing straight over to the desktop’s own splash. If LightDM returns `false` or throws, the button resets and an info dialog explains the failure.
 - **Power menu** follows `can_shutdown`, `can_restart`, `can_suspend`, `can_hibernate`. Confirming calls `shutdown()` / `restart()` / `suspend()` / `hibernate()`. On failure the busy screen closes and an **Action unavailable** dialog explains the problem. Shutdown/restart leave the busy overlay for LightDM to take over; suspend/hibernate wake on any key or click.
 - **TTY**: `Ctrl+Alt+F2` is left entirely to the OS in live mode (it never opens the demo console). The menu item calls `window.lumenHost.openTty(2)` if a host helper exists; otherwise it shows an honest dialog explaining `Ctrl+Alt+F2` / `Ctrl+Alt+F1`.
 - **Battery**: shows only with real data (`web-greeter`'s `battery_data` or the optional `lumenHost.battery` hook); hidden in stock classic mode.
 - **Keyboard layout** pill calls the API in the correct shape for the detected greeter; errors are logged and non-fatal.
-- **Pins** work as in the demo and persist in the greeter's local storage when available; for guaranteed defaults, pre-pin from config (next section).
+- **Last account + desktop become the defaults:** choosing another account or desktop immediately stores the pair in `lumen.lastSelection.v1` (local storage). On the next greeter start the remembered account and DE are preselected unless they no longer exist or the user changes them again; only then is the stored pair updated. Successful sign-in also records the pair. Other-user manual logins do not overwrite the remembered account pair. Invalid remembered users fall back to LightDM hints; a removed desktop falls back to that user’s own session.
+- **Pins** work as in the demo and persist in the greeter's local storage when available; for guaranteed defaults, pre-pin from config (next section). WebKitGTK stores this under `/var/lib/lightdm/.local/share/lightdm-webkit2-greeter/localstorage/` on the installed Arch/EndeavourOS setup (verified present).
 
 ---
 
@@ -185,7 +186,7 @@ lumen-greeter/
 │   ├── build-theme.mjs plain-file build into dist/ (inlines fonts)
 │   └── install.sh      copy dist/ into the LightDM theme directory
 ├── test.mjs            demo-mode Playwright checks (155)
-├── test-live.mjs       live-mode checks with classic + web-greeter mocks (72)
+├── test-live.mjs       live-mode checks with classic + web-greeter mocks (84)
 ├── PRODUCT.md / DESIGN.md
 ├── package.json
 └── vite.config.js
@@ -196,10 +197,11 @@ lumen-greeter/
 ## Verification
 
 - `npm test` — **155/155** demo checks: layout, 10 accounts, pinning/expansion, 11 desktops, guest passwordless flow, validation, other-user flow, power dialogs/states, TTY focus trap, mobile, 1920×1080, reduced motion, keyboard-only flow.
-- `npm run test:live` — **72/72** live checks using two mock LightDM implementations:
+- `npm run test:live` — **84/84** live checks using two mock LightDM implementations plus last-selection persistence checks:
   - classic `lightdm-webkit2-greeter`: delayed `window.lightdm`, global callbacks, `start_session_sync`, string layouts, classic config `[lumen]` favorites, hide_users/manual mode, guest auth, OTP multi-prompt, wrong password, failed session/power, suspend/hibernate/restart, capability filtering, host battery/TTY hooks.
   - `web-greeter`: async `GreeterReady`, Qt signal handlers, `start_session`, object layouts, `battery_data`.
-- `npm run build` then tests against `dist/` over **HTTP** and over `file://` both pass 72/72 live checks with zero page errors (fonts inlined → no file:// CORS failures).
+  - last-selection memory: fresh fallback, update on user change, update on DE change, Other-user isolation, restore after greeter restart, invalid-user and removed-DE fallbacks; live success shows Starting <desktop>… with no handoff overlay.
+- `npm run build` then tests against `dist/` over `file://` pass 84/84 live checks with zero page errors (fonts inlined → no file:// CORS failures).
 - **Not yet verified on a real booted LightDM/WebKitGTK session in this environment** — only against faithful API mocks and `file://` loading in Chromium. Always keep a TTY open while testing on real hardware.
 
 ### Known limitations
@@ -208,7 +210,7 @@ lumen-greeter/
 - User roles (`Owner`, `Administrator`) are demo-only; live user cards show `Account` / `Signed in`.
 - `autologin_timer_expired` is accepted but there is no autologin countdown UI.
 - Strings are English-only.
-- Persisted pins rely on greeter local storage; use `theme-config.js` for deterministic defaults.
+- Persisted pins and last-selection memory rely on greeter local storage; use `theme-config.js` for deterministic pin defaults. LightDM's `user-session` (currently `xfce`) is only the first-run fallback until a choice is remembered.
 - Very old WebKitGTK builds may not support `@starting-style`, `backdrop-filter` or `inert`; content remains visible without the progressive entry animation and the dialog/power overlays still work, but test on your distro's WebKit version.
 
 ## Credits
