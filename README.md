@@ -30,18 +30,36 @@ No network is needed at runtime.
 ## Install as a LightDM WebKit2 theme
 
 ```bash
-npm run build
-sudo ./scripts/install.sh       # copies dist/ → /usr/share/lightdm-webkit/themes/lumen/
+sudo ./scripts/install.sh
 ```
 
-Then select it in `/etc/lightdm/lightdm-webkit2-greeter.conf`:
+The installer is idempotent and does the full setup:
 
-```ini
-[greeter]
-webkit_theme = lumen
+- installs `lightdm` + `lightdm-webkit2-greeter` with `pacman` if missing
+- builds `dist/` automatically if needed
+- copies the theme to `/usr/share/lightdm-webkit/themes/lumen/`
+- sets `webkit_theme = lumen` in `/etc/lightdm/lightdm-webkit2-greeter.conf`
+- configures `/etc/lightdm/lightdm.conf` with:
+  - `greeter-session=lightdm-webkit2-greeter`
+  - `session-wrapper=/etc/lightdm/Xsession`
+  - `user-session=<detected session>` (e.g. `plasma`)
+- enables `lightdm.service` and disables `sddm` / `gdm` / `ly` if they were enabled
+- backs up any config it changes (`*.lumen-backup-*`)
+
+Options:
+
+```bash
+sudo ./scripts/install.sh --no-switch-dm    # configure LightDM but keep current display manager
+sudo ./scripts/install.sh --session plasma  # choose the default LightDM session key explicitly
+sudo ./scripts/install.sh --theme-only      # only copy dist/ into the theme directory
+sudo ./scripts/install.sh --skip-packages   # do not install missing packages
 ```
+
+> **Arch note:** LightDM's compiled-in default `session-wrapper` is `lightdm-session`, but the Arch package ships `/etc/lightdm/Xsession` instead. Without `session-wrapper=/etc/lightdm/Xsession`, authentication succeeds and the session immediately exits with code 1. The installer always sets and verifies this.
 
 Restart LightDM (or reboot) to test. **Keep a TTY open (`Ctrl+Alt+F3`) while trying a new greeter theme** so you can always switch back if something goes wrong.
+
+If a login returns to the greeter, check `/var/log/lightdm/lightdm.log` and `/var/log/lightdm/seat0-greeter.log`, then restore the latest `*.lumen-backup-*` config if needed.
 
 For **web-greeter / nody-greeter** instead:
 
@@ -49,7 +67,7 @@ For **web-greeter / nody-greeter** instead:
 LIGHTDM_THEME_DIR=/usr/share/web-greeter/themes/lumen sudo -E ./scripts/install.sh
 ```
 
-Choose `lumen` in the web-greeter config (`theme = ...` in `/etc/lightdm/web-greeter.yml` or `web-greeter.toml`, depending on version) or pass `--theme /usr/share/web-greeter/themes/lumen`.
+Setting `LIGHTDM_THEME_DIR` to a non-default path implies `--theme-only`. Then choose `lumen` in the web-greeter config (`theme = ...` in `/etc/lightdm/web-greeter.yml` or `web-greeter.toml`, depending on version) or pass `--theme /usr/share/web-greeter/themes/lumen`.
 
 ### What `dist/` is
 
@@ -186,7 +204,7 @@ lightdm-webkit2-theme-lumen/
 ├── assets/fonts/       Bricolage Grotesque + Onest (WOFF2, self-hosted)
 ├── scripts/
 │   ├── build-theme.mjs plain-file build into dist/ (inlines fonts)
-│   └── install.sh      copy dist/ into the LightDM theme directory
+│   └── install.sh      install theme + configure greeter/LightDM (safe, idempotent)
 ├── test.mjs            demo-mode Playwright checks (155)
 ├── test-live.mjs       live-mode checks with classic + web-greeter mocks (84)
 ├── PRODUCT.md / DESIGN.md
