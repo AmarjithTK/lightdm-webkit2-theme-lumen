@@ -4,6 +4,8 @@
 
 Lumen replaces the usual dark login form with a luminous paper-cut sunrise and one wide, calm sign-in sheet: account cards with pinning + expansion, a desktop picker with pinned favorites + expansion, keyboard layout, conditional battery, power controls and a TTY route. Opened in a normal browser it runs as a full interactive demo; loaded by `lightdm-webkit2-greeter` (or `web-greeter` / `nody-greeter`) it switches to **live mode** and talks to the real greeter API.
 
+![Lumen greeter — sign-in sheet over a paper-cut sunrise](docs/screenshot.png)
+
 ---
 
 ## Quick start (browser demo)
