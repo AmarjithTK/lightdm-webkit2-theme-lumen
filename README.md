@@ -175,7 +175,7 @@ If `openTty` exists, **Power → Switch to TTY** calls `openTty(2)`. If `battery
 ## Project structure
 
 ```text
-lumen-greeter/
+lightdm-webkit2-theme-lumen/
 ├── index.html          theme markup + icon/session sprite + inline SVG backdrop
 ├── styles.css          tokens, layout, components, responsive, motion
 ├── app.js              demo + live LightDM bridge, auth, power, TTY, pins

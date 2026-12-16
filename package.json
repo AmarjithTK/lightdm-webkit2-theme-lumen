@@ -1,5 +1,5 @@
 {
-  "name": "lumen-greeter",
+  "name": "lightdm-webkit2-theme-lumen",
   "version": "0.1.0",
   "private": true,
   "description": "Lumen — a light, modern LightDM WebKit2 greeter prototype with user cards, desktop environment picker, power controls and a TTY view.",
