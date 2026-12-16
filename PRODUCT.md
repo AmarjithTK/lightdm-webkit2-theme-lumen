@@ -24,7 +24,7 @@ A daylight, focused greeter: no dated greeting hero, no fake hardware controls t
 ## Operating Context
 
 - Prototype review happens in a browser at 1366×768 through 1920×1080 and responsive down to 320px.
-- It is now both a browser demo and an installable LightDM WebKit2 greeter theme. In LightDM it detects classic `lightdm-webkit2-greeter` 2.2.x or `web-greeter`/`nody-greeter`, hides all demo chrome, and uses real users, sessions, layouts, authentication, PAM prompt/messages, power capabilities and optional battery/host hooks.
+- It is now both a browser demo and an installable LightDM WebKit2 greeter theme. In LightDM it detects classic `lightdm-webkit2-greeter` 2.2.x or `web-greeter`/`nody-greeter`, hides all demo chrome, and uses real users, sessions, layouts, authentication, PAM prompt/messages, power capabilities and optional battery/host hooks. It remembers the last chosen account + desktop (`lumen.lastSelection.v1`) as the default pair and, on successful sign-in, starts the session directly while showing "Starting <desktop>…" on the primary button instead of a dark handoff overlay. Verified on a real booted Arch/EndeavourOS LightDM + WebKit2GTK session as well as in browser mocks.
 - No network required at runtime.
 
 ## Capabilities and Constraints
